@@ -10,8 +10,9 @@
 </head>
 <body>
   <main>
-    <h1>TechCare</h1>
-    <p>Đặt lịch sửa chữa và theo dõi thiết bị của bạn.</p>
+    <p class="eyebrow">CHĂM SÓC THIẾT BỊ, AN TÂM MỖI NGÀY</p>
+    <h1>Sửa chữa tận tâm.<br><span style="color:#11b9d5">Dùng lâu bền hơn.</span></h1>
+    <p>Đặt lịch sửa chữa và theo dõi thiết bị của bạn dễ dàng trên TechCare. Đội ngũ kỹ thuật viên luôn sẵn sàng hỗ trợ.</p>
     <nav aria-label="Điều hướng chính">
       <a th:href="@{/services}">Xem dịch vụ</a>
       <th:block th:if="${loggedIn != true}">
@@ -35,6 +36,11 @@
         <a th:href="@{/admin/users}">Quản lý tài khoản</a>
       </th:block>
     </nav>
+    <section aria-label="Cam kết TechCare" style="display:flex;flex-wrap:wrap;gap:14px;margin-top:56px">
+      <article style="flex:1 1 220px;padding:22px;border:1px solid #d9e5ee;border-radius:16px;background:#fff"><strong style="color:#123f67">Đặt lịch nhanh</strong><p>Chọn dịch vụ và thời gian phù hợp chỉ trong vài bước.</p></article>
+      <article style="flex:1 1 220px;padding:22px;border:1px solid #d9e5ee;border-radius:16px;background:#fff"><strong style="color:#123f67">Theo dõi minh bạch</strong><p>Cập nhật tiến độ sửa chữa và báo giá ngay trên tài khoản.</p></article>
+      <article style="flex:1 1 220px;padding:22px;border:1px solid #d9e5ee;border-radius:16px;background:#fff"><strong style="color:#123f67">Chăm sóc tận tâm</strong><p>Lưu thiết bị, lịch sử và thông tin hỗ trợ tại một nơi.</p></article>
+    </section>
   </main>
 </body>
 </html>
