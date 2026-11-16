@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Theo dõi sửa chữa | TechCare</title></head>
+<body>
+  <div th:replace="~{fragments/navigation :: backHome}"></div>
+<main>
+  <h1 th:text="${'Phiếu sửa chữa #' + order.id}">Phiếu sửa chữa</h1>
+  <p th:if="${message}" th:text="${message}"></p><p th:if="${error}" th:text="${error}"></p>
+  <p>Trạng thái: <strong th:text="${order.status}"></strong></p>
+  <h2>Chẩn đoán và báo giá</h2>
+  <p th:if="${order.diagnosis == null}">Nhân viên chưa cập nhật chẩn đoán.</p>
+  <p th:if="${order.diagnosis != null}" th:text="${order.diagnosis}"></p>
+  <p th:if="${order.repairNote != null}" th:text="${order.repairNote}"></p>
+  <p th:if="${order.estimatedCost != null}" th:text="${'Dự kiến: ' + #numbers.formatDecimal(order.estimatedCost, 0, 'COMMA', 0, 'POINT') + ' ₫'}"></p>
+  <p th:if="${order.quoteStatus != null}" th:text="${'Trạng thái báo giá: ' + order.quoteStatus}"></p>
+  <form th:if="${order.quoteStatus != null and order.quoteStatus.name() == 'PENDING'}" th:action="@{/customer/orders/{id}/quote-decision(id=${order.id})}" method="post">
+    <button type="submit" name="decision" value="APPROVED">Đồng ý báo giá</button>
+    <button type="submit" name="decision" value="REJECTED">Từ chối báo giá</button>
+  </form>
+  <p th:if="${order.finalCost != null}" th:text="${'Chi phí cuối cùng: ' + #numbers.formatDecimal(order.finalCost, 0, 'COMMA', 0, 'POINT') + ' ₫'}"></p>
+  <section th:if="${payment != null}"><h2>Thanh toán</h2><p th:text="${payment.status + ' · ' + payment.method}"></p></section>
+  <h2>Lịch sử</h2>
+  <ol><li th:each="entry : ${history}">
+    <span th:text="${entry.oldStatus == null ? 'Tạo phiếu' : entry.oldStatus + ' → ' + entry.newStatus}"></span>
+    <span th:text="${#temporals.format(entry.createdAtLocal, 'dd/MM/yyyy HH:mm')}"></span>
+    <p th:if="${entry.note != null}" th:text="${entry.note}"></p>
+  </li></ol>
+  <a th:href="@{/customer/bookings}">Quay lại booking</a>
+</main>
+</body>
+</html>

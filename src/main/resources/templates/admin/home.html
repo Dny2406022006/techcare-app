@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quản trị | TechCare</title>
+</head>
+<body>
+  <div th:replace="~{fragments/navigation :: backHome}"></div>
+<main>
+  <h1>Tổng quan TechCare</h1>
+  <ul>
+    <li th:text="${'Tổng tài khoản: ' + userCount}"></li>
+    <li th:text="${'Dịch vụ đang hoạt động: ' + serviceCount}"></li>
+    <li th:text="${'Booking chờ xử lý: ' + pendingBookings}"></li>
+    <li th:text="${'Đơn đang sửa: ' + activeRepairs}"></li>
+    <li th:text="${'Thanh toán đã ghi nhận: ' + #numbers.formatDecimal(paidTotal, 0, 'COMMA', 0, 'POINT') + ' ₫'}"></li>
+  </ul>
+  <nav>
+    <a th:href="@{/admin/users}">Quản lý tài khoản</a> · <a th:href="@{/admin/services}">Quản lý dịch vụ</a> · <a th:href="@{/staff/bookings}">Booking</a> · <a th:href="@{/staff/repair-orders}">Phiếu sửa chữa</a></nav>
+</main>
+</body>
+</html>

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Chi tiết phiếu | TechCare</title></head>
+<body>
+  <div th:replace="~{fragments/navigation :: backHome}"></div>
+<main>
+  <h1 th:text="${'Phiếu sửa chữa #' + order.id}">Phiếu sửa chữa</h1>
+  <p th:if="${message}" th:text="${message}"></p>
+  <p th:if="${error}" th:text="${error}"></p>
+  <p>Trạng thái: <strong th:text="${order.status}"></strong></p>
+  <p th:if="${booking != null}" th:text="${'Booking #' + booking.id + ' · khách #' + booking.customerId + ' · thiết bị #' + booking.deviceId + ' · dịch vụ #' + booking.serviceId}"></p>
+
+  <form th:if="${order.status.name() == 'CONFIRMED' or order.status.name() == 'IN_PROGRESS'}" th:action="@{/staff/repair-orders/{id}/assignment(id=${order.id})}" method="post">
+    <label>Kỹ thuật viên
+      <select name="technicianId" required><option value="">-- Chọn nhân viên --</option><option th:each="technician : ${technicians}" th:value="${technician.id}" th:text="${technician.fullName}" th:selected="${technician.id == order.technicianId}"></option></select>
+    </label><button type="submit">Phân công</button>
+  </form>
+
+  <section th:if="${order.status.name() == 'CONFIRMED' and (order.quoteStatus == null or order.quoteStatus.name() == 'REJECTED')}">
+    <h2>Chẩn đoán và báo giá</h2>
+    <form th:action="@{/staff/repair-orders/{id}/diagnosis(id=${order.id})}" th:object="${diagnosisForm}" method="post">
+      <div th:if="${#fields.hasErrors('*')}"><p th:each="error : ${#fields.allErrors()}" th:text="${error}"></p></div>
+      <label>Chẩn đoán <textarea th:field="*{diagnosis}" maxlength="4000" required></textarea></label>
+      <label>Ghi chú sửa chữa <textarea th:field="*{repairNote}" maxlength="4000"></textarea></label>
+      <label>Chi phí dự kiến (VND) <input type="number" min="0" step="1" th:field="*{estimatedCost}" required></label>
+      <button type="submit">Lưu và gửi báo giá</button>
+    </form>
+  </section>
+
+  <section th:if="${order.quoteStatus != null}"><h2 th:text="${'Báo giá: ' + order.quoteStatus + (order.estimatedCost != null ? ' · ' + #numbers.formatDecimal(order.estimatedCost, 0, 'COMMA', 0, 'POINT') + ' ₫' : '')}"></h2></section>
+  <form th:if="${order.status.name() == 'CONFIRMED' and order.quoteStatus != null and order.quoteStatus.name() == 'APPROVED'}" th:action="@{/staff/repair-orders/{id}/status(id=${order.id})}" th:object="${statusForm}" method="post">
+    <div th:if="${#fields.hasErrors('*')}"><p th:each="error : ${#fields.allErrors()}" th:text="${error}"></p></div>
+    <input type="hidden" name="status" value="IN_PROGRESS"><button type="submit">Bắt đầu sửa chữa</button>
+  </form>
+  <section th:if="${order.status.name() == 'IN_PROGRESS'}">
+    <h2>Chi phí và thanh toán</h2>
+    <p th:if="${payment != null}" th:text="${'Thanh toán: ' + payment.status + ' · ' + payment.method}"></p>
+    <form th:if="${payment == null or payment.status.name() == 'UNPAID'}" th:action="@{/staff/repair-orders/{id}/payment(id=${order.id})}" th:object="${paymentForm}" method="post">
+      <div th:if="${#fields.hasErrors('*')}"><p th:each="error : ${#fields.allErrors()}" th:text="${error}"></p></div>
+      <label>Chi phí cuối (VND) <input type="number" min="0" step="1" th:field="*{finalCost}" required></label>
+      <label>Phương thức
+        <select th:field="*{method}"><option value="CASH">Tiền mặt</option><option value="TRANSFER">Chuyển khoản</option><option value="OTHER">Khác</option></select>
+      </label>
+      <label><input type="checkbox" th:field="*{paid}"> Đã thanh toán đủ</label>
+      <button type="submit">Lưu chi phí/thanh toán</button>
+    </form>
+    <form th:action="@{/staff/repair-orders/{id}/status(id=${order.id})}" th:object="${statusForm}" method="post">
+      <div th:if="${#fields.hasErrors('*')}"><p th:each="error : ${#fields.allErrors()}" th:text="${error}"></p></div>
+      <input type="hidden" name="status" value="COMPLETED"><button type="submit">Hoàn tất phiếu</button>
+    </form>
+  </section>
+  <section th:if="${order.status.name() == 'CONFIRMED' or order.status.name() == 'IN_PROGRESS'}">
+    <form th:action="@{/staff/repair-orders/{id}/status(id=${order.id})}" th:object="${statusForm}" method="post">
+      <div th:if="${#fields.hasErrors('*')}"><p th:each="error : ${#fields.allErrors()}" th:text="${error}"></p></div>
+      <input type="hidden" name="status" value="CANCELLED">
+      <label>Lý do hủy <input name="note" maxlength="1000" required></label>
+      <button type="submit">Hủy phiếu</button>
+    </form>
+  </section>
+  <h2>Lịch sử</h2>
+  <ol><li th:each="entry : ${history}"><span th:text="${entry.oldStatus == null ? 'Tạo phiếu' : entry.oldStatus + ' → ' + entry.newStatus}"></span><span th:if="${entry.note != null}" th:text="${' · ' + entry.note}"></span></li></ol>
+  <a th:href="@{/staff/repair-orders}">Quay lại</a>
+</main>
+</body>
+</html>

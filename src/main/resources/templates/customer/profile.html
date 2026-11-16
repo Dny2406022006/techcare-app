@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Hồ sơ | TechCare</title></head>
+<body>
+<main>
+  <h1>Hồ sơ khách hàng</h1>
+  <p th:if="${message}" th:text="${message}"></p>
+  <p>Email: <span th:text="${email}"></span></p>
+  <form th:action="@{/customer/profile}" th:object="${form}" method="post">
+    <label>Họ tên <input th:field="*{fullName}" maxlength="120" required></label><p th:errors="*{fullName}"></p>
+    <label>Số điện thoại <input th:field="*{phone}" maxlength="30"></label><p th:errors="*{phone}"></p>
+    <button type="submit">Lưu hồ sơ</button>
+  </form>
+  <form th:action="@{/logout}" method="post">
+    <button type="submit">Đăng xuất</button>
+  </form>
+  <a class="home-button" style="display:inline-block;padding:8px 12px;border:1px solid #94a3b8;border-radius:8px;background:#fff;color:#1f2937;margin:8px 0;text-decoration:none;" th:href="@{/}">Trang chủ</a>
+</main>
+</body>
+</html>

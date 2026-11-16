@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Quản lý tài khoản | TechCare</title></head>
+<body>
+  <div th:replace="~{fragments/navigation :: backHome}"></div>
+<main>
+  <h1>Quản lý tài khoản</h1>
+  <p th:if="${message}" th:text="${message}"></p><p th:if="${error}" th:text="${error}"></p>
+  <p><a th:href="@{/admin/users/new}">+ Tạo CUSTOMER/STAFF</a> · <a th:href="@{/admin/services}">Quản lý dịch vụ</a></p>
+  <ul><li th:each="user : ${users}">
+    <strong th:text="${user.fullName}"></strong><span th:text="${' · ' + user.email + ' · ' + user.role + (user.active ? ' · Hoạt động' : ' · Đã khóa')}"></span>
+    <a th:if="${user.role.name() != 'ADMIN'}" th:href="@{/admin/users/{id}/edit(id=${user.id})}">Sửa</a>
+    <form th:if="${user.active and user.role.name() != 'ADMIN'}" th:action="@{/admin/users/{id}/deactivate(id=${user.id})}" method="post"><button type="submit">Vô hiệu hóa</button></form>
+  </li></ul>
+</main>
+</body>
+</html>

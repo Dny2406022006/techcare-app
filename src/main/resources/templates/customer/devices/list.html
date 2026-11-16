@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Thiết bị của tôi | TechCare</title></head>
+<body>
+<main>
+  <h1>Thiết bị của tôi</h1>
+  <nav><a class="home-button" style="display:inline-block;padding:8px 12px;border:1px solid #94a3b8;border-radius:8px;background:#fff;color:#1f2937;margin:8px 0;text-decoration:none;" th:href="@{/}">Trang chủ</a> · <a th:href="@{/customer/bookings}">Lịch đặt</a> · <a th:href="@{/customer/bookings/new}">Đặt lịch sửa</a></nav>
+  <p th:if="${param.created}">Đã thêm thiết bị.</p>
+  <p th:if="${message}" th:text="${message}"></p><p th:if="${error}" th:text="${error}"></p>
+  <p><a th:href="@{/customer/devices/new}">+ Thêm thiết bị</a></p>
+  <p th:if="${#lists.isEmpty(devices)}">Bạn chưa đăng ký thiết bị nào.</p>
+  <ul><li th:each="device : ${devices}">
+    <strong th:text="${device.deviceName}">Thiết bị</strong>
+    <span th:if="${device.model != null}" th:text="${' · ' + device.model}"></span>
+    <span th:if="${device.serialNumber != null}" th:text="${' · Serial: ' + device.serialNumber}"></span>
+    <a th:href="@{/customer/devices/{id}/edit(id=${device.id})}">Sửa</a>
+    <form th:action="@{/customer/devices/{id}/delete(id=${device.id})}" method="post"><button type="submit">Xóa</button></form>
+  </li></ul>
+</main>
+</body>
+</html>

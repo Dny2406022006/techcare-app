@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Phiếu sửa chữa | TechCare</title></head>
+<body>
+  <div th:replace="~{fragments/navigation :: backHome}"></div>
+<main>
+  <h1>Phiếu sửa chữa</h1>
+  <p th:if="${#lists.isEmpty(orders)}">Chưa có phiếu sửa chữa.</p>
+  <ul><li th:each="order : ${orders}">
+    <a th:href="@{/staff/repair-orders/{id}(id=${order.id})}" th:text="${'Phiếu #' + order.id + ' · booking #' + order.bookingId + ' · ' + order.status}"></a>
+  </li></ul>
+  <a th:href="@{/staff/bookings}">Hàng đợi booking</a>
+</main>
+</body>
+</html>

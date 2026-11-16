@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Chi tiết lịch sửa | TechCare</title></head>
+<body>
+  <div th:replace="~{fragments/navigation :: backHome}"></div>
+<main>
+  <h1 th:text="${'Yêu cầu #' + booking.id}">Yêu cầu</h1>
+  <p th:if="${message}" th:text="${message}"></p><p th:if="${error}" th:text="${error}"></p>
+  <p>Trạng thái: <strong th:text="${booking.status}"></strong></p>
+  <p th:text="${'Thiết bị #' + booking.deviceId + ' · Dịch vụ #' + booking.serviceId}"></p>
+  <p th:text="${'Thời gian mong muốn: ' + #temporals.format(booking.requestedAtLocal, 'dd/MM/yyyy HH:mm')}"></p>
+  <p th:text="${booking.faultDescription}"></p>
+  <p th:if="${booking.decisionNote != null}" th:text="${'Ghi chú: ' + booking.decisionNote}"></p>
+  <form th:if="${booking.status.name() == 'PENDING'}" th:action="@{/customer/bookings/{id}/cancel(id=${booking.id})}" method="post">
+    <button type="submit">Hủy yêu cầu</button>
+  </form>
+  <section th:if="${order != null}">
+    <h2>Phiếu sửa chữa</h2>
+    <p th:text="${'Phiếu #' + order.id + ' · ' + order.status}"></p>
+    <a th:href="@{/customer/orders/{id}(id=${order.id})}">Theo dõi phiếu sửa chữa</a>
+  </section>
+  <a th:href="@{/customer/bookings}">Quay lại danh sách</a>
+</main>
+</body>
+</html>

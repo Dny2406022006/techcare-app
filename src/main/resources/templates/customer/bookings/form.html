@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Đặt lịch sửa chữa | TechCare</title></head>
+<body>
+  <div th:replace="~{fragments/navigation :: backHome}"></div>
+<main>
+  <h1>Gửi yêu cầu đặt lịch</h1>
+  <p th:if="${#lists.isEmpty(devices)}">Bạn cần <a th:href="@{/customer/devices/new}">thêm thiết bị</a> trước khi đặt lịch.</p>
+  <p th:if="${#lists.isEmpty(services)}">Hiện chưa có dịch vụ đang hoạt động.</p>
+  <form th:if="${!#lists.isEmpty(devices) and !#lists.isEmpty(services)}" th:action="@{/customer/bookings/new}" th:object="${form}" method="post">
+    <div th:if="${#fields.hasGlobalErrors()}"><p th:each="error : ${#fields.globalErrors()}" th:text="${error}"></p></div>
+    <label>Thiết bị
+      <select th:field="*{deviceId}" required><option value="">-- Chọn thiết bị --</option><option th:each="device : ${devices}" th:value="${device.id}" th:text="${device.deviceName + (device.model != null ? ' · ' + device.model : '')}"></option></select>
+    </label><p th:errors="*{deviceId}"></p>
+    <label>Dịch vụ
+      <select th:field="*{serviceId}" required><option value="">-- Chọn dịch vụ --</option><option th:each="service : ${services}" th:value="${service.id}" th:text="${service.name}"></option></select>
+    </label><p th:errors="*{serviceId}"></p>
+    <label>Thời gian mong muốn <input type="datetime-local" th:field="*{requestedAt}" required></label>
+    <p th:errors="*{requestedAt}"></p>
+    <label>Mô tả lỗi <textarea th:field="*{faultDescription}" maxlength="4000" required></textarea></label>
+    <p th:errors="*{faultDescription}"></p>
+    <button type="submit">Gửi yêu cầu</button>
+  </form>
+  <a th:href="@{/customer/bookings}">Quay lại</a>
+</main>
+</body>
+</html>

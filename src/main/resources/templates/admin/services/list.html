@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Quản lý dịch vụ | TechCare</title></head>
+<body>
+  <div th:replace="~{fragments/navigation :: backHome}"></div>
+<main>
+  <h1>Quản lý dịch vụ</h1>
+  <p th:if="${message}" th:text="${message}"></p><p th:if="${error}" th:text="${error}"></p>
+  <p><a th:href="@{/admin/services/new}">+ Thêm dịch vụ</a></p>
+  <ul><li th:each="service : ${services}">
+    <strong th:text="${service.name}"></strong><span th:text="${service.active ? ' · Đang hoạt động' : ' · Đã ngừng'}"></span>
+    <span th:text="${' · ' + #numbers.formatDecimal(service.basePrice, 0, 'COMMA', 0, 'POINT') + ' ₫'}"></span>
+    <a th:href="@{/admin/services/{id}/edit(id=${service.id})}">Sửa</a>
+    <form th:if="${service.active}" th:action="@{/admin/services/{id}/deactivate(id=${service.id})}" method="post"><button type="submit">Ngừng dịch vụ</button></form>
+  </li></ul>
+</main>
+</body>
+</html>

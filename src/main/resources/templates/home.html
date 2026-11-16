@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <link rel="stylesheet"
+      href="/src/main/resources/static/css/app.css"
+      th:href="@{/css/app.css}">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TechCare</title>
+</head>
+<body>
+  <main>
+    <h1>TechCare</h1>
+    <p>Đặt lịch sửa chữa và theo dõi thiết bị của bạn.</p>
+    <nav aria-label="Điều hướng chính">
+      <a th:href="@{/services}">Xem dịch vụ</a>
+      <th:block th:if="${loggedIn != true}">
+        <a th:href="@{/login}">Đăng nhập</a>
+        <a th:href="@{/register}">Đăng ký</a>
+      </th:block>
+      <th:block th:if="${loggedIn == true}">
+        <a th:href="@{/customer/profile}">Hồ sơ</a>
+        <a th:href="@{/customer/devices}">Thiết bị</a>
+        <a th:href="@{/customer/bookings}">Lịch đặt</a>
+        <a th:href="@{/customer/bookings/new}">Đặt lịch sửa chữa</a>
+      </th:block>
+      <th:block th:if="${staffOrAdmin == true}">
+        <a th:href="@{/staff}">Khu vực staff</a>
+        <a th:href="@{/staff/bookings}">Tiếp nhận lịch</a>
+        <a th:href="@{/staff/repair-orders}">Phiếu sửa chữa</a>
+      </th:block>
+      <th:block th:if="${admin == true}">
+        <a th:href="@{/admin}">Quản trị</a>
+        <a th:href="@{/admin/services}">Quản lý dịch vụ</a>
+        <a th:href="@{/admin/users}">Quản lý tài khoản</a>
+      </th:block>
+    </nav>
+  </main>
+</body>
+</html>

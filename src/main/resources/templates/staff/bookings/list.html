@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Tiếp nhận booking | TechCare</title></head>
+<body>
+  <div th:replace="~{fragments/navigation :: backHome}"></div>
+<main>
+  <h1>Yêu cầu cần tiếp nhận</h1>
+  <p th:if="${message}" th:text="${message}"></p>
+  <p th:if="${error}" th:text="${error}"></p>
+  <p th:if="${#lists.isEmpty(bookings)}">Không có yêu cầu đang chờ.</p>
+  <article th:each="booking : ${bookings}">
+    <h2 th:text="${'Booking #' + booking.id}">Booking</h2>
+    <p th:text="${'Khách #' + booking.customerId + ' · Thiết bị #' + booking.deviceId + ' · Dịch vụ #' + booking.serviceId}"></p>
+    <p th:text="${'Thời gian mong muốn: ' + #temporals.format(booking.requestedAtLocal, 'dd/MM/yyyy HH:mm')}"></p>
+    <p th:text="${booking.faultDescription}"></p>
+    <form th:action="@{/staff/bookings/{id}/accept(id=${booking.id})}" method="post">
+      <button type="submit">Xác nhận và tạo phiếu sửa</button>
+    </form>
+    <form th:action="@{/staff/bookings/{id}/reject(id=${booking.id})}" method="post">
+      <label>Lý do từ chối <input name="decisionNote" maxlength="1000" required></label>
+      <button type="submit">Từ chối</button>
+    </form>
+  </article>
+</main>
+</body>
+</html>

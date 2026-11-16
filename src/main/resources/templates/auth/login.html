@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Đăng nhập — TechCare</title>
+</head>
+<body>
+  <div th:replace="~{fragments/navigation :: backHome}"></div>
+  <main>
+    <h1>Đăng nhập TechCare</h1>
+    <p th:if="${param.registered}">Tạo tài khoản thành công. Hãy đăng nhập.</p>
+    <p th:if="${param.error}">Email hoặc mật khẩu chưa đúng.</p>
+    <form th:action="@{/login}" method="post">
+      <label for="username">Email</label>
+      <input id="username" name="username" type="email" autocomplete="username" required>
+      <label for="password">Mật khẩu</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+      <button type="submit">Đăng nhập</button>
+    </form>
+    <a th:href="@{/register}">Chưa có tài khoản? Đăng ký</a>
+  </main>
+</body>
+</html>

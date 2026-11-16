@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Dịch vụ | TechCare</title></head>
+<body>
+  <div th:replace="~{fragments/navigation :: backHome}"></div>
+<main>
+  <h1 th:text="${serviceId == null ? 'Thêm dịch vụ' : 'Cập nhật dịch vụ'}"></h1>
+  <form th:action="${serviceId == null ? '/admin/services/new' : '/admin/services/' + serviceId + '/edit'}" th:object="${form}" method="post">
+    <div th:if="${#fields.hasErrors('*')}"><p th:each="error : ${#fields.allErrors()}" th:text="${error}"></p></div>
+    <label>Tên dịch vụ <input th:field="*{name}" maxlength="120" required></label>
+    <label>Mô tả <textarea th:field="*{description}" maxlength="4000"></textarea></label>
+    <label>Giá cơ bản (VND) <input type="number" min="0" step="1" th:field="*{basePrice}" required></label>
+    <button type="submit">Lưu</button>
+  </form>
+  <a th:href="@{/admin/services}">Quay lại</a>
+</main>
+</body>
+</html>

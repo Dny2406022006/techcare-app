@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Thêm thiết bị | TechCare</title></head>
+<body>
+  <div th:replace="~{fragments/navigation :: backHome}"></div>
+<main>
+  <h1 th:text="${deviceId == null ? 'Thêm thiết bị' : 'Cập nhật thiết bị'}">Thiết bị</h1>
+  <form th:action="${deviceId == null ? '/customer/devices/new' : '/customer/devices/' + deviceId + '/edit'}" th:object="${form}" method="post">
+    <label>Tên thiết bị <input th:field="*{deviceName}" maxlength="100" required></label>
+    <p th:errors="*{deviceName}"></p>
+    <label>Model <input th:field="*{model}" maxlength="120"></label>
+    <p th:errors="*{model}"></p>
+    <label>Số serial <input th:field="*{serialNumber}" maxlength="120"></label>
+    <p th:errors="*{serialNumber}"></p>
+    <button type="submit">Lưu thiết bị</button>
+  </form>
+  <a th:href="@{/customer/devices}">Quay lại</a>
+</main>
+</body>
+</html>

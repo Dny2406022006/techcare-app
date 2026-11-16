@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Dịch vụ | TechCare</title></head>
+<body>
+<main>
+  <h1>Dịch vụ sửa chữa</h1>
+  <nav>
+    <a class="home-button" style="display:inline-block;padding:8px 12px;border:1px solid #94a3b8;border-radius:8px;background:#fff;color:#1f2937;margin:8px 0;text-decoration:none;" th:href="@{/}">Trang chủ</a>
+    <th:block th:if="${loggedIn == true}"> · <a th:href="@{/customer/bookings}">Lịch đặt</a> · <a th:href="@{/customer/devices}">Thiết bị</a></th:block>
+    <th:block th:if="${loggedIn != true}"> · <a th:href="@{/login}">Đăng nhập</a> · <a th:href="@{/register}">Đăng ký</a></th:block>
+  </nav>
+  <p th:if="${#lists.isEmpty(services)}">Chưa có dịch vụ đang hoạt động.</p>
+  <ul><li th:each="service : ${services}">
+    <strong th:text="${service.name}">Tên dịch vụ</strong>
+    <span th:text="${#numbers.formatDecimal(service.basePrice, 0, 'COMMA', 0, 'POINT')} + ' ₫'">0 ₫</span>
+    <p th:if="${service.description != null}" th:text="${service.description}"></p>
+  </li></ul>
+</main>
+</body>
+</html>

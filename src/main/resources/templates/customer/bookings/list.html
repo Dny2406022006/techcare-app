@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Lịch đặt | TechCare</title></head>
+<body>
+<main>
+  <h1>Lịch đặt của tôi</h1>
+  <nav><a class="home-button" style="display:inline-block;padding:8px 12px;border:1px solid #94a3b8;border-radius:8px;background:#fff;color:#1f2937;margin:8px 0;text-decoration:none;" th:href="@{/}">Trang chủ</a> · <a th:href="@{/customer/devices}">Thiết bị</a> · <a th:href="@{/services}">Dịch vụ</a></nav>
+  <p th:if="${message}" th:text="${message}"></p>
+  <p th:if="${error}" th:text="${error}"></p>
+  <p><a th:href="@{/customer/bookings/new}">+ Đặt lịch sửa chữa</a></p>
+  <p th:if="${#lists.isEmpty(bookings)}">Bạn chưa gửi yêu cầu đặt lịch.</p>
+  <ul><li th:each="booking : ${bookings}">
+    <strong th:text="${'Yêu cầu #' + booking.id}">Yêu cầu</strong>
+    <span th:text="${booking.status}">PENDING</span>
+    <span th:text="${#temporals.format(booking.requestedAtLocal, 'dd/MM/yyyy HH:mm')}"></span>
+    <p th:text="${booking.faultDescription}"></p>
+    <a th:href="@{/customer/bookings/{id}(id=${booking.id})}">Xem chi tiết</a>
+  </li></ul>
+</main>
+</body>
+</html>
