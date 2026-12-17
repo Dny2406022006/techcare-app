@@ -6,20 +6,20 @@ import jakarta.validation.constraints.Size;
 
 public class RegistrationForm {
 
-    @NotBlank
-    @Size(max = 120)
+    @NotBlank(message = "Họ tên không được để trống.")
+    @Size(max = 120, message = "Họ tên tối đa 120 ký tự.")
     private String fullName;
 
-    @NotBlank
-    @Email
-    @Size(max = 254)
+    @NotBlank(message = "Email không được để trống.")
+    @Email(message = "Email không hợp lệ.")
+    @Size(max = 254, message = "Email tối đa 254 ký tự.")
     private String email;
 
-    @NotBlank
-    @Size(min = 6, max = 72)
+    @NotBlank(message = "Mật khẩu không được để trống.")
+    @Size(min = 8, max = 72, message = "Mật khẩu từ 8 đến 72 ký tự.")
     private String password;
 
-    @Size(max = 30)
+    @Size(max = 30, message = "Số điện thoại tối đa 30 ký tự.")
     private String phone;
 
     public String getFullName() { return fullName; }

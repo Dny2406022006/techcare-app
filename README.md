@@ -1,69 +1,87 @@
-# TechCare — Ứng dụng
+# TechCare — Ứng dụng Desktop Quản lý Sửa chữa Máy tính (Java Swing)
 
-## Nền tảng đã tạo
+Ứng dụng Desktop thuần Java xây dựng cho học phần **Công Nghệ Java**, sử dụng **Java Swing** cho toàn bộ giao diện người dùng kết hợp nền tảng nghiệp vụ **Spring Boot 3.5 + Spring Data JPA + MySQL**, hoàn toàn **không sử dụng ngôn ngữ ngoài** (không HTML, CSS, JavaScript).
 
-- Spring Boot 3.5.x, Java 25 LTS, Maven.
-- Thymeleaf, Spring Security, Spring Data JPA, Validation, MySQL Connector/J.
-- Trang chủ, đăng ký CUSTOMER, đăng nhập qua email; mật khẩu được mã hóa BCrypt.
-- Security áp dụng các route CUSTOMER/STAFF/ADMIN theo TDD; CSRF giữ mặc định.
-- JPA chỉ kiểm tra schema bằng `ddl-auto=validate`, không tự sửa database.
-- Danh mục dịch vụ công khai: `GET /services`.
-- Thiết bị khách hàng: `GET /customer/devices`, `GET/POST /customer/devices/new`.
-- Booking khách hàng: `GET /customer/bookings`, `GET/POST /customer/bookings/new`; tạo booking `PENDING` và kiểm tra thiết bị thuộc chính khách hàng.
-- Booking STAFF: `GET /staff/bookings`; tiếp nhận tạo repair order và history ban đầu trong cùng transaction, từ chối bắt buộc có lý do.
-- Trang nhân viên: `GET /staff`; điều hướng tới hàng đợi booking và phiếu sửa chữa.
-- Repair STAFF: `GET /staff/repair-orders`; phân công STAFF active, ghi chẩn đoán/báo giá, cập nhật trạng thái, final cost và thanh toán thủ công.
-- Customer theo dõi booking/order, chỉ hủy booking PENDING, và quyết định báo giá của order mình.
-- **Giả định cần nhóm xác nhận (D-09):** hiện chỉ hoàn tất order khi final cost đã ghi và payment `PAID`.
-- Thời gian khách nhập theo múi giờ Việt Nam; booking lưu UTC theo quy ước database.
+---
 
-Spring Boot 3.5.16 yêu cầu Java 17 trở lên và hỗ trợ Java 25. Project đặt Java 25 làm phiên bản biên dịch; máy hiện có JDK 25 LTS và Maven 3.10.0.
+## 1. Công nghệ & Kiến trúc
 
-## Chuẩn bị tài khoản database
+- **Ngôn ngữ:** 100% Java (`JDK 25`, tương thích hạ cấp xuống `JDK 21` nếu máy phòng lab dùng bản cũ hơn).
+- **Giao diện (UI/UX):** **Java Swing & AWT thuần JDK** (`JFrame`, `JTabbedPane`, `CardLayout`, `JSplitPane`, `JTable`, `AbstractTableModel`, `JDialog`).
+- **Tầng Nghiệp vụ & Dữ liệu:** Spring Boot 3.5.16 (`web-application-type=none`), Spring Data JPA (`ddl-auto=validate`), Jakarta Bean Validation, `spring-security-crypto` (`BCryptPasswordEncoder`), MySQL Connector/J.
+- **Tài liệu chi tiết kiến trúc UI/UX & SQL Schema:** xem tại [docs/UI_UX_JAVA_SWING.md](docs/UI_UX_JAVA_SWING.md).
 
-Không dùng `root` trong ứng dụng. Trong MySQL Workbench, mở **Administration → Users and Privileges → Add Account** và tạo:
+### Các chức năng chính theo vai trò
+1. **Khách vãng lai (Chưa đăng nhập):**
+   - Xem danh mục dịch vụ đang hoạt động và chi tiết bảng giá tham khảo.
+   - Đăng ký tài khoản `CUSTOMER` mới; đăng nhập bằng Email + Mật khẩu (mã hóa BCrypt).
+2. **Khách hàng (`CUSTOMER`):**
+   - Thao tác gộp gọn trong một màn hình **Đặt và theo dõi lịch**: nhập trực tiếp thông tin máy (Tên máy, Model, Serial), chọn **một hoặc nhiều dịch vụ cùng lúc** qua menu xổ xuống gọn `[Tên dịch vụ] [Giá] [Tickbox]`, điền thời gian hẹn qua 5 ô `ngày/tháng/năm | giờ:phút` (24h, múi giờ Việt Nam `Asia/Ho_Chi_Minh`) và mô tả sơ qua tình trạng.
+   - Cho phép **chỉnh sửa thông tin vừa nhập** hoặc **xóa đơn** khi yêu cầu chưa được duyệt (`PENDING`).
+   - Theo dõi tiến độ sửa chữa, lịch sử xử lý và **Đồng ý / Từ chối báo giá** của kỹ thuật viên.
+   - Cập nhật thông tin hồ sơ cá nhân và tự đổi mật khẩu đăng nhập.
+3. **Nhân viên kỹ thuật (`STAFF`) & Quản trị viên (`ADMIN`) — Tab `Tiếp nhận và quản lý đơn`:**
+   - **(1.1) Tiếp nhận lịch hẹn:** giữ nguyên danh sách lịch sử đơn gồm 5 cột (`Mã số đơn`, `Thiết bị`, `Dịch vụ`, `Thời gian hẹn`, `Kỹ thuật viên`) cùng thông báo số đơn mới chưa ai nhận. Khi có nhân viên nhận thì cột `Kỹ thuật viên` hiện tên người nhận và các nhân viên khác sẽ thấy thông báo `"Đơn này đã được <tên nhân viên> nhận"` (không thể nhận lại). Nhân viên chỉ có nút **Nhận đơn** (Admin có thêm Từ chối kèm lý do cho đơn chưa nhận).
+   - **(1.2) Đơn đã nhận:** chỉ hiển thị các đơn mà chính tài khoản đang đăng nhập đã nhận; sau khi nhận đơn mới hiện phần nhập chẩn đoán/báo giá, mô tả phương thức sửa chữa, xem phản hồi của khách hàng, cập nhật tiến độ và thanh toán.
+4. **Quản trị viên (`ADMIN`) — Dashboard mặc định `Quản trị hệ thống`:**
+   - Khi đăng nhập bằng `ADMIN`, màn hình mở mặc định ở **Tổng quan hệ thống** (tổng tài khoản, dịch vụ hoạt động, đơn mới chờ nhận, phiếu đang sửa, tổng doanh thu đã thu).
+   - **Phiếu sửa chữa:** chỉ Admin mới xem, lọc, chỉnh sửa hoặc xóa toàn bộ thông tin của tất cả các đơn/phiếu trong hệ thống.
+   - **Quản lý dịch vụ:** thêm mới, cập nhật giá (hỗ trợ đặt `"Liên hệ"`), Ngừng hiển thị / Hiển thị lại.
+   - **Quản lý tài khoản:** tạo tài khoản `STAFF` / `CUSTOMER`, đổi vai trò, khóa/mở khóa tài khoản.
 
-- User name: `techcare_app`
-- Host: `localhost`
-- Một mật khẩu riêng do bạn tự đặt
-- Schema Privileges: chỉ cấp `SELECT`, `INSERT`, `UPDATE`, `DELETE` trên schema `techcare`
+---
 
-Không gửi hoặc commit mật khẩu. Bảng được tạo trước bằng `database/schema.sql`, nên tài khoản ứng dụng không cần quyền tạo/xóa bảng.
+## 2. Chuẩn bị Cơ sở dữ liệu MySQL
 
-## Cấu hình chạy local
+Không dùng tài khoản `root` cho ứng dụng. Mở **MySQL Workbench**:
 
-Đặt các biến môi trường trước khi chạy:
+1. Tạo database `techcare` và bảng dữ liệu bằng script SQL trong mục **4** của tệp [docs/UI_UX_JAVA_SWING.md](docs/UI_UX_JAVA_SWING.md) (nếu máy chưa khởi tạo bảng).
+2. Vào **Administration → Users and Privileges → Add Account** và tạo tài khoản:
+   - **Login Name:** `techcare_app`
+   - **Limit to Hosts Matching:** `localhost`
+   - **Schema Privileges** trên schema `techcare`: cấp quyền `SELECT`, `INSERT`, `UPDATE`, `DELETE`.
 
-```text
-DB_URL=jdbc:mysql://localhost:3306/techcare?serverTimezone=UTC&characterEncoding=UTF-8
-DB_USERNAME=techcare_app
-DB_PASSWORD=<mật khẩu bạn tự đặt>
+---
+
+## 3. Hướng dẫn mở và chạy trên NetBeans / IntelliJ / Maven
+
+### Cấu hình mật khẩu Database (không lưu mật khẩu vào Git)
+Chọn **một trong hai** cách sau trước khi chạy:
+1. **Tạo tệp `application-local.properties`** ở thư mục gốc `techcare-app` (tệp này đã được `.gitignore` loại trừ khỏi Git):
+   ```properties
+   DB_PASSWORD=<mật-khẩu-của-bạn>
+   ```
+2. **Hoặc đặt biến môi trường** hệ thống / trong Run Configuration của IDE:
+   ```text
+   DB_URL=jdbc:mysql://localhost:3306/techcare?serverTimezone=UTC&characterEncoding=UTF-8
+   DB_USERNAME=techcare_app
+   DB_PASSWORD=<mật-khẩu-của-bạn>
+   ```
+
+### Cách 1: Chạy trên Apache NetBeans
+1. Mở **Apache NetBeans** → chọn **File → Open Project...** → trỏ tới thư mục `techcare-app` (NetBeans tự nhận diện dự án Maven qua `pom.xml`).
+2. Chuột phải vào project **TechCare** → chọn **Clean and Build**.
+3. Chuột phải vào project → chọn **Run** (lớp khởi chạy chính là `vn.techcare.TechCareApplication`). Cửa sổ Desktop **TechCare** sẽ mở lên.
+   - *Lưu ý:* Nếu máy phòng thực hành dùng JDK 21 thay vì JDK 25, chỉ cần đổi `<java.version>25</java.version>` thành `<java.version>21</java.version>` trong `pom.xml`.
+
+### Cách 2: Chạy trên IntelliJ IDEA
+1. Mở thư mục `techcare-app` bằng IntelliJ IDEA, đợi Maven tải xong thư viện.
+2. Mở tệp `src/main/java/vn/techcare/TechCareApplication.java` và bấm nút **Run**.
+
+### Cách 3: Chạy bằng dòng lệnh Maven
+```powershell
+mvn spring-boot:run
 ```
 
-Mở thư mục này bằng IntelliJ IDEA và nạp `pom.xml` như Maven project. Sau khi Maven được cài/IDE tải dependency, chạy `vn.techcare.TechCareApplication`.
+---
 
-Signup công khai chỉ tạo CUSTOMER. ADMIN tạo STAFF/CUSTOMER tại `/admin/users`; role ADMIN đầu tiên cần bootstrap một lần qua Workbench.
+## 4. Khởi tạo tài khoản Quản trị viên (`ADMIN`) đầu tiên
 
-## Dữ liệu dịch vụ mẫu
+Đăng ký công khai trên giao diện chỉ tạo tài khoản `CUSTOMER`. Để cấp quyền `ADMIN` đầu tiên:
 
-Nếu danh mục dịch vụ đang trống, mở `../database/seed-demo.sql` trong MySQL Workbench và chạy một lần bằng tài khoản có quyền ghi vào schema `techcare`. Script chỉ thêm các dịch vụ minh họa và chạy lặp lại an toàn.
-
-## Tài khoản quản trị đầu tiên
-
-1. Tạo tài khoản CUSTOMER qua `/register`.
-2. Trong MySQL Workbench bằng tài khoản quản trị database, chạy lệnh sau và thay email bằng email vừa đăng ký:
-
-```sql
-UPDATE techcare.users SET role = 'ADMIN' WHERE email = 'email-cua-ban@example.com';
-```
-
-3. Đăng xuất rồi đăng nhập lại để phiên mới nhận role ADMIN. Từ `/admin/users`, tạo các tài khoản STAFF; không đăng ký STAFF/ADMIN công khai.
-
-## Thử luồng khách hàng hiện có
-
-1. Mở `/register`, tạo tài khoản rồi đăng nhập.
-2. Mở `/customer/devices/new` và thêm thiết bị của bạn.
-3. Mở `/customer/bookings/new`, chọn thiết bị, dịch vụ, thời gian tương lai và mô tả lỗi.
-4. Xem yêu cầu tại `/customer/bookings`; trạng thái ban đầu là `PENDING`.
-
-Các phần tiếp theo: xác nhận build/JPA trên IntelliJ sau source mới, kiểm tra acceptance flow end-to-end, và bổ sung chỉnh role người dùng theo quyền ADMIN nếu nhóm cần.
+1. Mở ứng dụng TechCare → bấm **Đăng ký** → tạo một tài khoản mới.
+2. Trong **MySQL Workbench** (dùng tài khoản quản trị DB), chạy câu lệnh:
+   ```sql
+   UPDATE techcare.users SET role = 'ADMIN' WHERE email = 'email-vua-dang-ky@example.com';
+   ```
+3. Quay lại ứng dụng TechCare, **Đăng xuất** rồi **Đăng nhập** lại. Tab **Quản trị hệ thống** sẽ xuất hiện để tạo các tài khoản `STAFF` và danh mục dịch vụ.

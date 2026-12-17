@@ -18,6 +18,21 @@ public class UserService {
         this.passwordEncoder = passwordEncoder;
     }
 
+    public User authenticate(String email, String rawPassword) {
+        if (email == null || email.isBlank() || rawPassword == null || rawPassword.isEmpty()) {
+            throw new IllegalArgumentException("Hãy nhập đầy đủ email và mật khẩu.");
+        }
+        User user = users.findByEmail(email.trim().toLowerCase(Locale.ROOT))
+                .orElseThrow(() -> new IllegalArgumentException("Email hoặc mật khẩu chưa đúng."));
+        if (!passwordEncoder.matches(rawPassword, user.getPasswordHash())) {
+            throw new IllegalArgumentException("Email hoặc mật khẩu chưa đúng.");
+        }
+        if (!user.isActive()) {
+            throw new IllegalArgumentException("Tài khoản này đã bị vô hiệu hóa.");
+        }
+        return user;
+    }
+
     @Transactional
     public void registerCustomer(RegistrationForm form) {
         String email = form.getEmail().trim().toLowerCase(Locale.ROOT);
@@ -45,6 +60,21 @@ public class UserService {
         User user = profile(email);
         String phone = form.getPhone() == null || form.getPhone().isBlank() ? null : form.getPhone().trim();
         user.updateProfile(form.getFullName().trim(), phone);
+    }
+
+    @Transactional
+    public void changePassword(String email, ChangePasswordForm form) {
+        User user = profile(email);
+        if (!passwordEncoder.matches(form.getCurrentPassword(), user.getPasswordHash())) {
+            throw new IllegalArgumentException("Mật khẩu hiện tại chưa đúng.");
+        }
+        if (!form.getNewPassword().equals(form.getConfirmPassword())) {
+            throw new IllegalArgumentException("Mật khẩu nhập lại không khớp.");
+        }
+        if (passwordEncoder.matches(form.getNewPassword(), user.getPasswordHash())) {
+            throw new IllegalArgumentException("Mật khẩu mới phải khác mật khẩu hiện tại.");
+        }
+        user.changePassword(passwordEncoder.encode(form.getNewPassword()));
     }
 
     public List<User> allUsers() { return users.findAllByOrderByCreatedAtDesc(); }

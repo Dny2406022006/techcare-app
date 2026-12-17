@@ -4,8 +4,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.techcare.booking.Booking;
 import vn.techcare.booking.BookingRepository;
+import vn.techcare.booking.BookingStatus;
+import vn.techcare.catalog.ServiceRepository;
+import vn.techcare.device.Device;
+import vn.techcare.device.DeviceRepository;
 import vn.techcare.payment.Payment;
 import vn.techcare.payment.PaymentForm;
+import vn.techcare.payment.PaymentMethod;
 import vn.techcare.payment.PaymentRepository;
 import vn.techcare.payment.PaymentStatus;
 import vn.techcare.user.Role;
@@ -14,9 +19,11 @@ import vn.techcare.user.UserRepository;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 
 @Service
 public class RepairService {
@@ -25,24 +32,31 @@ public class RepairService {
     private final OrderHistoryRepository history;
     private final PaymentRepository payments;
     private final UserRepository users;
+    private final DeviceRepository devices;
+    private final ServiceRepository services;
 
     public RepairService(RepairOrderRepository orders, BookingRepository bookings, OrderHistoryRepository history,
-                         PaymentRepository payments, UserRepository users) {
+                         PaymentRepository payments, UserRepository users,
+                         DeviceRepository devices, ServiceRepository services) {
         this.orders = orders;
         this.bookings = bookings;
         this.history = history;
         this.payments = payments;
         this.users = users;
+        this.devices = devices;
+        this.services = services;
     }
 
-    public List<RepairOrder> listForStaff(String email) {
-        staff(email);
-        return orders.findAllByOrderByCreatedAtDesc();
+    public List<RepairOrder> listClaimedByActor(String email) {
+        User actor = staff(email);
+        return orders.findByTechnicianIdOrderByCreatedAtDesc(actor.getId());
     }
 
     public RepairOrder getForStaff(String email, Long orderId) {
-        staff(email);
-        return load(orderId);
+        User actor = staff(email);
+        RepairOrder order = load(orderId);
+        requireAssignedTechnicianOrAdmin(actor, order);
+        return order;
     }
 
     public RepairOrder getForCustomer(String email, Long orderId) {
@@ -62,27 +76,15 @@ public class RepairService {
         return payments.findByRepairOrderId(orderId).orElse(null);
     }
 
-    public List<User> technicians() {
-        return users.findByRoleAndActiveTrueOrderByFullNameAsc(Role.STAFF);
-    }
-
-    @Transactional
-    public void assignTechnician(Long orderId, String actorEmail, Long technicianId) {
-        staff(actorEmail);
-        RepairOrder order = locked(orderId);
-        if (order.getStatus() == RepairStatus.COMPLETED || order.getStatus() == RepairStatus.CANCELLED) {
-            throw new IllegalArgumentException("Không thể đổi kỹ thuật viên cho phiếu đã kết thúc.");
-        }
-        User technician = users.findById(technicianId).filter(User::isActive)
-                .filter(user -> user.getRole() == Role.STAFF)
-                .orElseThrow(() -> new IllegalArgumentException("Kỹ thuật viên không tồn tại hoặc không hoạt động."));
-        order.setTechnicianId(technician.getId());
+    public List<User> assignableStaff() {
+        return users.findByRoleInAndActiveTrueOrderByFullNameAsc(List.of(Role.STAFF, Role.ADMIN));
     }
 
     @Transactional
     public void updateDiagnosis(Long orderId, String email, DiagnosisForm form) {
-        staff(email);
+        User actor = staff(email);
         RepairOrder order = locked(orderId);
+        requireAssignedTechnicianOrAdmin(actor, order);
         if (order.getStatus() != RepairStatus.CONFIRMED) {
             throw new IllegalArgumentException("Chỉ cập nhật chẩn đoán khi phiếu đang ở trạng thái CONFIRMED.");
         }
@@ -113,6 +115,7 @@ public class RepairService {
     public void transition(Long orderId, String email, RepairStatus target, String note) {
         User actor = staff(email);
         RepairOrder order = locked(orderId);
+        requireAssignedTechnicianOrAdmin(actor, order);
         RepairStatus current = order.getStatus();
         if (target == null || target == current || current == RepairStatus.COMPLETED || current == RepairStatus.CANCELLED) {
             throw new IllegalArgumentException("Trạng thái phiếu sửa chữa không hợp lệ.");
@@ -120,6 +123,9 @@ public class RepairService {
         if (target == RepairStatus.IN_PROGRESS) {
             if (current != RepairStatus.CONFIRMED || order.getQuoteStatus() != QuoteStatus.APPROVED) {
                 throw new IllegalArgumentException("Chỉ bắt đầu sửa sau khi khách đã duyệt báo giá.");
+            }
+            if (order.getTechnicianId() == null) {
+                throw new IllegalArgumentException("Cần bấm 'Nhận đơn' trước khi bắt đầu sửa chữa.");
             }
         } else if (target == RepairStatus.COMPLETED) {
             if (current != RepairStatus.IN_PROGRESS || order.getFinalCost() == null || paymentUnpaid(orderId)) {
@@ -133,10 +139,10 @@ public class RepairService {
             if (current == RepairStatus.CONFIRMED) {
                 Booking booking = bookings.findByIdForUpdate(order.getBookingId())
                         .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy booking liên kết."));
-                if (booking.getStatus() != vn.techcare.booking.BookingStatus.CONFIRMED) {
+                if (booking.getStatus() != BookingStatus.CONFIRMED) {
                     throw new IllegalArgumentException("Booking liên kết không còn ở trạng thái CONFIRMED.");
                 }
-                booking.decide(vn.techcare.booking.BookingStatus.CANCELLED, note.trim(), actor.getId(), LocalDateTime.now(ZoneOffset.UTC));
+                booking.decide(BookingStatus.CANCELLED, note.trim(), actor.getId(), LocalDateTime.now(ZoneOffset.UTC));
             }
         } else {
             throw new IllegalArgumentException("Chuyển trạng thái không được hỗ trợ.");
@@ -147,8 +153,9 @@ public class RepairService {
 
     @Transactional
     public void recordPayment(Long orderId, String email, PaymentForm form) {
-        staff(email);
+        User actor = staff(email);
         RepairOrder order = locked(orderId);
+        requireAssignedTechnicianOrAdmin(actor, order);
         if (order.getStatus() != RepairStatus.IN_PROGRESS) {
             throw new IllegalArgumentException("Chỉ ghi nhận thanh toán khi đang sửa chữa.");
         }
@@ -164,6 +171,128 @@ public class RepairService {
                 : existing;
         payment.update(form.getFinalCost(), form.getMethod(), status);
         payments.save(payment);
+    }
+
+    @Transactional
+    public void updateFullByAdmin(Long bookingId, String adminEmail, AdminOrderForm form) {
+        User admin = requireAdmin(adminEmail);
+        Booking booking = bookings.findByIdForUpdate(bookingId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy đơn đặt lịch."));
+        List<Long> serviceIds = form.getServiceIds() == null ? List.of()
+                : form.getServiceIds().stream().filter(Objects::nonNull).distinct().toList();
+        if (serviceIds.isEmpty() || services.findAllById(serviceIds).size() != serviceIds.size()) {
+            throw new IllegalArgumentException("Dịch vụ đã chọn không tồn tại.");
+        }
+        if (form.getEstimatedCost() != null) requireMoney(form.getEstimatedCost());
+        if (form.getFinalCost() != null) requireMoney(form.getFinalCost());
+
+        Long targetDeviceId = booking.getDeviceId();
+        if (bookings.countByDeviceId(targetDeviceId) <= 1) {
+            Device device = devices.findByIdAndCustomerId(targetDeviceId, booking.getCustomerId())
+                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy thiết bị của đơn."));
+            device.update(form.getDeviceName().trim(), clean(form.getModel()), clean(form.getSerialNumber()));
+        } else {
+            Device created = devices.save(new Device(
+                    booking.getCustomerId(),
+                    form.getDeviceName().trim(),
+                    clean(form.getModel()),
+                    clean(form.getSerialNumber())
+            ));
+            targetDeviceId = created.getId();
+        }
+
+        LocalDateTime nowUtc = LocalDateTime.now(ZoneOffset.UTC);
+        LocalDateTime requestedAtUtc = form.getRequestedAt()
+                .atZone(ZoneId.of("Asia/Ho_Chi_Minh"))
+                .withZoneSameInstant(ZoneOffset.UTC)
+                .toLocalDateTime();
+        booking.updateByAdmin(
+                targetDeviceId,
+                serviceIds,
+                requestedAtUtc,
+                form.getFaultDescription().trim(),
+                form.getBookingStatus(),
+                clean(form.getDecisionNote()),
+                admin.getId(),
+                nowUtc
+        );
+
+        RepairOrder existingOrder = orders.findByBookingId(bookingId).orElse(null);
+        if (form.getBookingStatus() == BookingStatus.PENDING) {
+            if (existingOrder != null) {
+                deleteOrderChildrenAndOrder(existingOrder);
+            }
+            return;
+        }
+
+        if (existingOrder == null && form.getBookingStatus() == BookingStatus.CONFIRMED) {
+            existingOrder = orders.save(new RepairOrder(bookingId));
+            history.save(new OrderHistory(existingOrder.getId(), admin.getId(), null, RepairStatus.CONFIRMED,
+                    "Admin duyệt và tạo phiếu sửa chữa."));
+        }
+        if (existingOrder == null) {
+            return;
+        }
+
+        RepairStatus targetOrderStatus = form.getOrderStatus() != null ? form.getOrderStatus() : existingOrder.getStatus();
+        if (targetOrderStatus == RepairStatus.IN_PROGRESS && form.getQuoteStatus() != QuoteStatus.APPROVED) {
+            throw new IllegalArgumentException("Trạng thái 'Đang sửa chữa' yêu cầu báo giá ở mức 'Khách đã đồng ý'.");
+        }
+        if (form.getPaymentStatus() != null && form.getFinalCost() == null) {
+            throw new IllegalArgumentException("Hãy nhập chi phí cuối cùng khi ghi nhận thanh toán.");
+        }
+
+        if (existingOrder.getStatus() != targetOrderStatus) {
+            history.save(new OrderHistory(existingOrder.getId(), admin.getId(), existingOrder.getStatus(),
+                    targetOrderStatus, "Admin chỉnh sửa thông tin đơn."));
+        }
+        existingOrder.updateByAdmin(
+                form.getTechnicianId(),
+                clean(form.getDiagnosis()),
+                clean(form.getRepairNote()),
+                form.getEstimatedCost(),
+                form.getFinalCost(),
+                targetOrderStatus,
+                form.getQuoteStatus(),
+                admin.getId(),
+                nowUtc
+        );
+
+        Payment existingPayment = payments.findByRepairOrderId(existingOrder.getId()).orElse(null);
+        if (form.getPaymentStatus() == null) {
+            if (existingPayment != null) {
+                payments.delete(existingPayment);
+            }
+        } else {
+            PaymentMethod method = form.getPaymentMethod() != null ? form.getPaymentMethod() : PaymentMethod.CASH;
+            Payment payment = existingPayment == null
+                    ? new Payment(existingOrder.getId(), form.getFinalCost(), method, form.getPaymentStatus())
+                    : existingPayment;
+            payment.update(form.getFinalCost(), method, form.getPaymentStatus());
+            payments.save(payment);
+        }
+    }
+
+    @Transactional
+    public void deleteFullByAdmin(Long bookingId, String adminEmail) {
+        requireAdmin(adminEmail);
+        Booking booking = bookings.findByIdForUpdate(bookingId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy đơn cần xóa."));
+        orders.findByBookingId(bookingId).ifPresent(this::deleteOrderChildrenAndOrder);
+        Long deviceId = booking.getDeviceId();
+        bookings.delete(booking);
+        bookings.flush();
+        if (!bookings.existsByDeviceId(deviceId)) {
+            devices.deleteById(deviceId);
+        }
+    }
+
+    private void deleteOrderChildrenAndOrder(RepairOrder order) {
+        payments.findByRepairOrderId(order.getId()).ifPresent(payments::delete);
+        history.deleteByRepairOrderId(order.getId());
+        payments.flush();
+        orders.delete(order);
+        orders.flush();
     }
 
     private boolean paymentUnpaid(Long orderId) {
@@ -182,6 +311,20 @@ public class RepairService {
         User user = activeUser(email);
         if (user.getRole() != Role.STAFF && user.getRole() != Role.ADMIN) {
             throw new IllegalArgumentException("Bạn không có quyền xử lý phiếu này.");
+        }
+        return user;
+    }
+
+    private void requireAssignedTechnicianOrAdmin(User actor, RepairOrder order) {
+        if (actor.getRole() != Role.ADMIN && !actor.getId().equals(order.getTechnicianId())) {
+            throw new IllegalArgumentException("Chỉ nhân viên đã nhận đơn này mới được xem và xử lý.");
+        }
+    }
+
+    private User requireAdmin(String email) {
+        User user = activeUser(email);
+        if (user.getRole() != Role.ADMIN) {
+            throw new IllegalArgumentException("Chỉ ADMIN mới được sửa hoặc xóa toàn bộ đơn.");
         }
         return user;
     }

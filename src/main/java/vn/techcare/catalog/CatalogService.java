@@ -1,7 +1,7 @@
 package vn.techcare.catalog;
 
-import java.util.List;
 import java.math.BigDecimal;
+import java.util.List;
 
 @org.springframework.stereotype.Service
 public class CatalogService {
@@ -12,10 +12,10 @@ public class CatalogService {
     }
 
     public List<vn.techcare.catalog.Service> activeServices() {
-        return services.findByActiveTrueOrderByNameAsc();
+        return services.findByActiveTrueOrderByIdAsc();
     }
 
-    public List<vn.techcare.catalog.Service> allServices() { return services.findAllByOrderByNameAsc(); }
+    public List<vn.techcare.catalog.Service> allServices() { return services.findAllByOrderByIdAsc(); }
 
     public vn.techcare.catalog.Service get(Long id) {
         return services.findById(id).orElseThrow(() -> new IllegalArgumentException("Không tìm thấy dịch vụ."));
@@ -38,6 +38,9 @@ public class CatalogService {
 
     @org.springframework.transaction.annotation.Transactional
     public void deactivate(Long id) { get(id).deactivate(); }
+
+    @org.springframework.transaction.annotation.Transactional
+    public void activate(Long id) { get(id).activate(); }
 
     private void validateName(String name, Long excludingId) {
         boolean exists = excludingId == null

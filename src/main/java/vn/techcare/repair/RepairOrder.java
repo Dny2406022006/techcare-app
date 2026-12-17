@@ -103,4 +103,23 @@ public class RepairOrder {
     public void setTechnicianId(Long technicianId) { this.technicianId = technicianId; }
     public void setFinalCost(BigDecimal finalCost) { this.finalCost = finalCost; }
     public void transitionTo(RepairStatus status) { this.status = status; }
+
+    public void updateByAdmin(Long technicianId, String diagnosis, String repairNote, BigDecimal estimatedCost,
+                              BigDecimal finalCost, RepairStatus status, QuoteStatus quoteStatus,
+                              Long actorId, LocalDateTime nowUtc) {
+        this.technicianId = technicianId;
+        this.diagnosis = diagnosis;
+        this.repairNote = repairNote;
+        this.estimatedCost = estimatedCost;
+        this.finalCost = finalCost;
+        this.status = status;
+        this.quoteStatus = quoteStatus;
+        if (quoteStatus == null || quoteStatus == QuoteStatus.PENDING) {
+            this.quoteDecidedAt = null;
+            this.quoteDecidedBy = null;
+        } else {
+            if (this.quoteDecidedAt == null) this.quoteDecidedAt = nowUtc;
+            if (this.quoteDecidedBy == null) this.quoteDecidedBy = actorId;
+        }
+    }
 }

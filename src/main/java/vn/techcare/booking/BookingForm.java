@@ -1,31 +1,42 @@
 package vn.techcare.booking;
 
-import jakarta.validation.constraints.Future;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 public class BookingForm {
-    @NotNull(message = "Hãy chọn thiết bị.")
-    private Long deviceId;
+    @NotBlank(message = "Hãy nhập tên thiết bị.")
+    @Size(max = 100, message = "Tên thiết bị tối đa 100 ký tự.")
+    private String deviceName;
 
-    @NotNull(message = "Hãy chọn dịch vụ.")
-    private Long serviceId;
+    @Size(max = 120, message = "Model tối đa 120 ký tự.")
+    private String model;
+
+    @Size(max = 120, message = "Số serial tối đa 120 ký tự.")
+    private String serialNumber;
+
+    @NotEmpty(message = "Hãy chọn ít nhất một dịch vụ.")
+    private List<Long> serviceIds;
 
     @NotNull(message = "Hãy chọn thời gian mong muốn.")
-    @Future(message = "Thời gian hẹn phải ở tương lai.")
     private LocalDateTime requestedAt;
 
-    @NotBlank(message = "Hãy mô tả lỗi thiết bị.")
+    @NotBlank(message = "Hãy mô tả sơ qua tình trạng máy.")
     @Size(max = 4000, message = "Mô tả tối đa 4.000 ký tự.")
     private String faultDescription;
 
-    public Long getDeviceId() { return deviceId; }
-    public void setDeviceId(Long deviceId) { this.deviceId = deviceId; }
-    public Long getServiceId() { return serviceId; }
-    public void setServiceId(Long serviceId) { this.serviceId = serviceId; }
+    public String getDeviceName() { return deviceName; }
+    public void setDeviceName(String deviceName) { this.deviceName = deviceName; }
+    public String getModel() { return model; }
+    public void setModel(String model) { this.model = model; }
+    public String getSerialNumber() { return serialNumber; }
+    public void setSerialNumber(String serialNumber) { this.serialNumber = serialNumber; }
+    public List<Long> getServiceIds() { return serviceIds; }
+    public void setServiceIds(List<Long> serviceIds) { this.serviceIds = serviceIds; }
     public LocalDateTime getRequestedAt() { return requestedAt; }
     public void setRequestedAt(LocalDateTime requestedAt) { this.requestedAt = requestedAt; }
     public String getFaultDescription() { return faultDescription; }

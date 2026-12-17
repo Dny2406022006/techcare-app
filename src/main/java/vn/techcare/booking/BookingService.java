@@ -3,15 +3,17 @@ package vn.techcare.booking;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.techcare.catalog.ServiceRepository;
+import vn.techcare.device.Device;
 import vn.techcare.device.DeviceRepository;
 import vn.techcare.user.User;
 import vn.techcare.user.UserRepository;
 
-import java.util.List;
-import java.util.Locale;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
 
 @Service
 public class BookingService {
@@ -37,35 +39,92 @@ public class BookingService {
     }
 
     @Transactional
-    public void cancelForCustomer(String email, Long bookingId) {
+    public Long create(String email, BookingForm form) {
+        Long customerId = customerId(email);
+        List<Long> ids = normalizeActiveServiceIds(form.getServiceIds());
+        LocalDateTime requestedAtUtc = validateFutureTime(form.getRequestedAt());
+        Device device = devices.save(new Device(
+                customerId,
+                form.getDeviceName().trim(),
+                clean(form.getModel()),
+                clean(form.getSerialNumber())
+        ));
+        Booking saved = bookings.save(new Booking(
+                customerId,
+                device.getId(),
+                ids,
+                requestedAtUtc,
+                form.getFaultDescription().trim()
+        ));
+        return saved.getId();
+    }
+
+    @Transactional
+    public void updateForCustomer(String email, Long bookingId, BookingForm form) {
         Long customerId = customerId(email);
         Booking booking = bookings.findByIdAndCustomerIdForUpdate(bookingId, customerId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy yêu cầu đặt lịch."));
         if (booking.getStatus() != BookingStatus.PENDING) {
-            throw new IllegalArgumentException("Chỉ có thể hủy yêu cầu đang chờ xác nhận.");
+            throw new IllegalArgumentException("Chỉ có thể chỉnh sửa đơn khi chưa được duyệt.");
         }
-        booking.decide(BookingStatus.CANCELLED, "Khách hàng hủy yêu cầu.", customerId, LocalDateTime.now(ZoneOffset.UTC));
+        List<Long> ids = normalizeActiveServiceIds(form.getServiceIds());
+        LocalDateTime requestedAtUtc = validateFutureTime(form.getRequestedAt());
+
+        Long targetDeviceId = booking.getDeviceId();
+        if (bookings.countByDeviceId(targetDeviceId) <= 1) {
+            Device device = devices.findByIdAndCustomerId(targetDeviceId, customerId)
+                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy thiết bị của đơn."));
+            device.update(form.getDeviceName().trim(), clean(form.getModel()), clean(form.getSerialNumber()));
+        } else {
+            // Avoid mutating a Device row shared with historical bookings.
+            Device created = devices.save(new Device(
+                    customerId,
+                    form.getDeviceName().trim(),
+                    clean(form.getModel()),
+                    clean(form.getSerialNumber())
+            ));
+            targetDeviceId = created.getId();
+        }
+        booking.updatePending(targetDeviceId, ids, requestedAtUtc, form.getFaultDescription().trim());
     }
 
     @Transactional
-    public Long create(String email, BookingForm form) {
+    public void deleteForCustomer(String email, Long bookingId) {
         Long customerId = customerId(email);
-        if (devices.findByIdAndCustomerId(form.getDeviceId(), customerId).isEmpty()) {
-            throw new IllegalArgumentException("Thiết bị không tồn tại hoặc không thuộc tài khoản của bạn.");
+        Booking booking = bookings.findByIdAndCustomerIdForUpdate(bookingId, customerId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy yêu cầu đặt lịch."));
+        if (booking.getStatus() != BookingStatus.PENDING) {
+            throw new IllegalArgumentException("Chỉ có thể xoá đơn khi chưa được duyệt.");
         }
-        if (services.findByIdAndActiveTrue(form.getServiceId()).isEmpty()) {
-            throw new IllegalArgumentException("Dịch vụ không tồn tại hoặc hiện không hoạt động.");
+        Long deviceId = booking.getDeviceId();
+        bookings.delete(booking);
+        bookings.flush();
+        if (!bookings.existsByDeviceId(deviceId)) {
+            devices.deleteById(deviceId);
         }
-        LocalDateTime requestedAtUtc = form.getRequestedAt()
+    }
+
+    private List<Long> normalizeActiveServiceIds(List<Long> rawIds) {
+        List<Long> ids = rawIds == null ? List.of() : rawIds.stream().filter(Objects::nonNull).distinct().toList();
+        if (ids.isEmpty()) {
+            throw new IllegalArgumentException("Hãy chọn ít nhất một dịch vụ.");
+        }
+        List<vn.techcare.catalog.Service> found = services.findAllById(ids);
+        if (found.size() != ids.size() || !found.stream().allMatch(vn.techcare.catalog.Service::isActive)) {
+            throw new IllegalArgumentException("Một hoặc nhiều dịch vụ không tồn tại hoặc hiện không hoạt động.");
+        }
+        return ids;
+    }
+
+    private LocalDateTime validateFutureTime(LocalDateTime requestedAt) {
+        LocalDateTime requestedAtUtc = requestedAt
                 .atZone(ZoneId.of("Asia/Ho_Chi_Minh"))
                 .withZoneSameInstant(ZoneOffset.UTC)
                 .toLocalDateTime();
         if (!requestedAtUtc.isAfter(LocalDateTime.now(ZoneOffset.UTC))) {
             throw new IllegalArgumentException("Thời gian hẹn phải ở tương lai.");
         }
-        Booking saved = bookings.save(new Booking(customerId, form.getDeviceId(), form.getServiceId(),
-                requestedAtUtc, form.getFaultDescription().trim()));
-        return saved.getId();
+        return requestedAtUtc;
     }
 
     private Long customerId(String email) {
@@ -73,5 +132,9 @@ public class BookingService {
                 .filter(User::isActive)
                 .map(User::getId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản khách hàng."));
+    }
+
+    private String clean(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 }

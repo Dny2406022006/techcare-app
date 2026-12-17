@@ -10,10 +10,12 @@ import java.util.List;
 import java.util.Optional;
 
 public interface BookingRepository extends JpaRepository<Booking, Long> {
+    List<Booking> findAllByOrderByCreatedAtDesc();
     List<Booking> findByCustomerIdOrderByCreatedAtDesc(Long customerId);
     List<Booking> findByStatusOrderByCreatedAtAsc(BookingStatus status);
     Optional<Booking> findByIdAndCustomerId(Long id, Long customerId);
     boolean existsByDeviceId(Long deviceId);
+    long countByDeviceId(Long deviceId);
     long countByStatus(BookingStatus status);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

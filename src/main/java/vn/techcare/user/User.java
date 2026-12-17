@@ -84,6 +84,10 @@ public class User {
         this.phone = phone;
     }
 
+    public void changePassword(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
+
     public void deactivate() { this.active = false; }
 
     public void updateAdmin(Role role, boolean active) {
