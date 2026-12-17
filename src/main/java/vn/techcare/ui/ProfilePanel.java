@@ -27,9 +27,9 @@ public class ProfilePanel extends JPanel implements Refreshable {
     private final JTextField fullNameField = UiKit.textField(22);
     private final JTextField phoneField = UiKit.textField(22);
 
-    private final JPasswordField currentPasswordField = passwordField();
-    private final JPasswordField newPasswordField = passwordField();
-    private final JPasswordField confirmPasswordField = passwordField();
+    private final JPasswordField currentPasswordField = UiKit.passwordField(22);
+    private final JPasswordField newPasswordField = UiKit.passwordField(22);
+    private final JPasswordField confirmPasswordField = UiKit.passwordField(22);
 
     public ProfilePanel(TechCareFacade facade, Supplier<String> emailSupplier, Consumer<User> onProfileUpdated) {
         super(new BorderLayout());
@@ -137,14 +137,5 @@ public class ProfilePanel extends JPanel implements Refreshable {
         currentPasswordField.setText("");
         newPasswordField.setText("");
         confirmPasswordField.setText("");
-    }
-
-    private static JPasswordField passwordField() {
-        JPasswordField field = new JPasswordField(22);
-        field.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(UiKit.LINE, 1),
-                BorderFactory.createEmptyBorder(6, 8, 6, 8)
-        ));
-        return field;
     }
 }

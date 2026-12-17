@@ -54,17 +54,9 @@ public class RepairService {
 
     public RepairOrder getForStaff(String email, Long orderId) {
         User actor = staff(email);
-        RepairOrder order = load(orderId);
+        RepairOrder order = orders.findById(orderId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phiếu sửa chữa."));
         requireAssignedTechnicianOrAdmin(actor, order);
-        return order;
-    }
-
-    public RepairOrder getForCustomer(String email, Long orderId) {
-        Long customerId = activeUser(email).getId();
-        RepairOrder order = load(orderId);
-        if (bookings.findByIdAndCustomerId(order.getBookingId(), customerId).isEmpty()) {
-            throw new IllegalArgumentException("Không tìm thấy phiếu sửa chữa.");
-        }
         return order;
     }
 
@@ -113,6 +105,9 @@ public class RepairService {
 
     @Transactional
     public void transition(Long orderId, String email, RepairStatus target, String note) {
+        if (note != null && note.length() > 1000) {
+            throw new IllegalArgumentException("Lý do tối đa 1.000 ký tự.");
+        }
         User actor = staff(email);
         RepairOrder order = locked(orderId);
         requireAssignedTechnicianOrAdmin(actor, order);
@@ -297,10 +292,6 @@ public class RepairService {
 
     private boolean paymentUnpaid(Long orderId) {
         return payments.findByRepairOrderId(orderId).map(p -> p.getStatus() != PaymentStatus.PAID).orElse(true);
-    }
-
-    private RepairOrder load(Long id) {
-        return orders.findById(id).orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phiếu sửa chữa."));
     }
 
     private RepairOrder locked(Long id) {

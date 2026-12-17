@@ -53,7 +53,7 @@ public class AdminPanel extends JPanel implements Refreshable {
     private final JTextField serviceNameField = UiKit.textField(20);
     private final JTextField servicePriceField = UiKit.textField(20);
     private final JTextArea serviceDescArea = UiKit.textArea(4, true);
-    private final JButton toggleServiceBtn;
+    private final JButton toggleServiceBtn = UiKit.dangerButton("Ngừng hiển thị", this::handleToggleService);
 
     // Orders history
     private final AdminOrdersPanel adminOrdersPanel;
@@ -65,7 +65,7 @@ public class AdminPanel extends JPanel implements Refreshable {
     private final JLabel userEditTitle = new JLabel("Chọn tài khoản để chỉnh sửa");
     private final JComboBox<Role> editRoleCombo = new JComboBox<>(new Role[]{Role.CUSTOMER, Role.STAFF});
     private final JCheckBox editActiveCheck = new JCheckBox("Tài khoản đang hoạt động");
-    private final JButton saveUserEditBtn;
+    private final JButton saveUserEditBtn = UiKit.primaryButton("Cập nhật tài khoản", this::handleUpdateUser);
 
     public AdminPanel(TechCareFacade facade, Supplier<String> emailSupplier) {
         super(new BorderLayout());
@@ -76,8 +76,14 @@ public class AdminPanel extends JPanel implements Refreshable {
 
         JTabbedPane subTabs = new JTabbedPane();
         subTabs.setBackground(UiKit.BG);
+        subTabs.addTab("Tổng quan hệ thống", buildDashboardTab());
+        subTabs.addTab("Phiếu sửa chữa", adminOrdersPanel);
+        subTabs.addTab("Quản lý dịch vụ", buildServicesTab());
+        subTabs.addTab("Quản lý tài khoản", buildUsersTab());
+        add(subTabs, BorderLayout.CENTER);
+    }
 
-        // --- Sub-tab 1: Dashboard KPIs ---
+    private JPanel buildDashboardTab() {
         JPanel dashboard = new JPanel(new BorderLayout(16, 16));
         dashboard.setBackground(UiKit.BG);
         dashboard.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
@@ -89,10 +95,10 @@ public class AdminPanel extends JPanel implements Refreshable {
         kpiGrid.add(kpiCard("Phiếu đang sửa chữa", activeRepairValue));
         kpiGrid.add(kpiCard("Tổng doanh thu đã thu", paidRevenueValue));
         dashboard.add(kpiGrid, BorderLayout.NORTH);
-        subTabs.addTab("Tổng quan hệ thống", dashboard);
-        subTabs.addTab("Phiếu sửa chữa", adminOrdersPanel);
+        return dashboard;
+    }
 
-        // --- Sub-tab 2: Services management ---
+    private JPanel buildServicesTab() {
         JPanel servicesPane = new JPanel(new BorderLayout(12, 12));
         servicesPane.setBackground(UiKit.BG);
         servicesPane.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
@@ -123,7 +129,6 @@ public class AdminPanel extends JPanel implements Refreshable {
         JPanel svcBtns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         svcBtns.setOpaque(false);
         svcBtns.add(UiKit.secondaryButton("Nhập mới", this::clearServiceForm));
-        toggleServiceBtn = UiKit.dangerButton("Ngừng hiển thị", this::handleToggleService);
         toggleServiceBtn.setEnabled(false);
         svcBtns.add(toggleServiceBtn);
         svcBtns.add(UiKit.primaryButton("Lưu dịch vụ", this::handleSaveService));
@@ -133,7 +138,6 @@ public class AdminPanel extends JPanel implements Refreshable {
         svcSplit.setResizeWeight(0.58);
         svcSplit.setBorder(null);
         servicesPane.add(svcSplit, BorderLayout.CENTER);
-        subTabs.addTab("Quản lý dịch vụ", servicesPane);
 
         serviceTable.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
@@ -143,7 +147,7 @@ public class AdminPanel extends JPanel implements Refreshable {
                     editingServiceId = s.getId();
                     serviceFormTitle.setText("Cập nhật dịch vụ #" + s.getId());
                     serviceNameField.setText(s.getName());
-                    servicePriceField.setText(s.getBasePrice() != null && s.getBasePrice().signum() == 0
+                    servicePriceField.setText(s.getBasePrice() == null || s.getBasePrice().signum() == 0
                             ? "Liên hệ"
                             : s.getBasePrice().toPlainString());
                     serviceDescArea.setText(s.getDescription() != null ? s.getDescription() : "");
@@ -152,8 +156,10 @@ public class AdminPanel extends JPanel implements Refreshable {
                 }
             }
         });
+        return servicesPane;
+    }
 
-        // --- Sub-tab 3: Users management ---
+    private JPanel buildUsersTab() {
         JPanel usersPane = new JPanel(new BorderLayout(12, 12));
         usersPane.setBackground(UiKit.BG);
         usersPane.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
@@ -186,7 +192,6 @@ public class AdminPanel extends JPanel implements Refreshable {
         uWrap.add(uEditForm, BorderLayout.NORTH);
         userEditCard.add(uWrap, BorderLayout.CENTER);
 
-        saveUserEditBtn = UiKit.primaryButton("Cập nhật tài khoản", this::handleUpdateUser);
         saveUserEditBtn.setEnabled(false);
         JPanel uBtns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         uBtns.setOpaque(false);
@@ -197,7 +202,6 @@ public class AdminPanel extends JPanel implements Refreshable {
         userSplit.setResizeWeight(0.65);
         userSplit.setBorder(null);
         usersPane.add(userSplit, BorderLayout.CENTER);
-        subTabs.addTab("Quản lý tài khoản", usersPane);
 
         userTable.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
@@ -222,8 +226,7 @@ public class AdminPanel extends JPanel implements Refreshable {
                 }
             }
         });
-
-        add(subTabs, BorderLayout.CENTER);
+        return usersPane;
     }
 
     @Override
@@ -300,11 +303,7 @@ public class AdminPanel extends JPanel implements Refreshable {
         JTextField fullName = UiKit.textField(22);
         JTextField email = UiKit.textField(22);
         JTextField phone = UiKit.textField(22);
-        JPasswordField password = new JPasswordField(22);
-        password.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(UiKit.LINE, 1),
-                BorderFactory.createEmptyBorder(6, 8, 6, 8)
-        ));
+        JPasswordField password = UiKit.passwordField(22);
         JComboBox<Role> roleCombo = new JComboBox<>(new Role[]{Role.STAFF, Role.CUSTOMER});
         UiKit.applyComboRenderer(roleCombo, "-- Chọn vai trò --", Role::label);
 

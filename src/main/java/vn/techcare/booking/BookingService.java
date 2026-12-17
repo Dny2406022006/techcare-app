@@ -33,11 +33,6 @@ public class BookingService {
         return bookings.findByCustomerIdOrderByCreatedAtDesc(customerId(email));
     }
 
-    public Booking getForCustomer(String email, Long bookingId) {
-        return bookings.findByIdAndCustomerId(bookingId, customerId(email))
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy yêu cầu đặt lịch."));
-    }
-
     @Transactional
     public Long create(String email, BookingForm form) {
         Long customerId = customerId(email);

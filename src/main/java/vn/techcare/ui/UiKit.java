@@ -9,6 +9,7 @@ import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JPasswordField;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
@@ -32,7 +33,7 @@ import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
+import java.util.List;
 import java.util.Locale;
 import java.util.function.Function;
 
@@ -134,6 +135,15 @@ public final class UiKit {
 
     public static JTextField textField(int columns) {
         JTextField field = new JTextField(columns);
+        field.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(LINE, 1),
+                BorderFactory.createEmptyBorder(6, 8, 6, 8)
+        ));
+        return field;
+    }
+
+    public static JPasswordField passwordField(int columns) {
+        JPasswordField field = new JPasswordField(columns);
         field.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(LINE, 1),
                 BorderFactory.createEmptyBorder(6, 8, 6, 8)
@@ -258,14 +268,18 @@ public final class UiKit {
         return dt == null ? "—" : DATE_TIME_FMT.format(dt);
     }
 
-    public static LocalDateTime parseDateTime(String raw) {
-        if (raw == null || raw.isBlank()) {
-            throw new IllegalArgumentException("Hãy nhập thời gian mong muốn.");
-        }
-        try {
-            return LocalDateTime.parse(raw.trim(), DATE_TIME_FMT);
-        } catch (DateTimeParseException ex) {
-            throw new IllegalArgumentException("Định dạng thời gian phải là dd/MM/yyyy HH:mm (ví dụ: 25/12/2026 09:30).");
+    public static void appendHistory(StringBuilder sb, List<TechCareFacade.HistoryView> history) {
+        sb.append("\n--- Lịch sử xử lý ---\n");
+        for (TechCareFacade.HistoryView hv : history) {
+            String tr = hv.entry().getOldStatus() == null
+                    ? "Tạo phiếu -> " + hv.entry().getNewStatus().label()
+                    : hv.entry().getOldStatus().label() + " -> " + hv.entry().getNewStatus().label();
+            sb.append("• ").append(formatDateTime(hv.entry().getCreatedAtLocal()))
+                    .append(" | ").append(tr).append(" (").append(hv.actorName()).append(")");
+            if (hv.entry().getNote() != null && !hv.entry().getNote().isBlank()) {
+                sb.append(": ").append(hv.entry().getNote());
+            }
+            sb.append("\n");
         }
     }
 

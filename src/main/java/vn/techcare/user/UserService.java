@@ -4,8 +4,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Locale;
 import java.util.List;
+import java.util.Locale;
 
 @Service
 public class UserService {
@@ -22,7 +22,7 @@ public class UserService {
         if (email == null || email.isBlank() || rawPassword == null || rawPassword.isEmpty()) {
             throw new IllegalArgumentException("Hãy nhập đầy đủ email và mật khẩu.");
         }
-        User user = users.findByEmail(email.trim().toLowerCase(Locale.ROOT))
+        User user = users.findByEmail(normalizeEmail(email))
                 .orElseThrow(() -> new IllegalArgumentException("Email hoặc mật khẩu chưa đúng."));
         if (!passwordEncoder.matches(rawPassword, user.getPasswordHash())) {
             throw new IllegalArgumentException("Email hoặc mật khẩu chưa đúng.");
@@ -35,22 +35,21 @@ public class UserService {
 
     @Transactional
     public void registerCustomer(RegistrationForm form) {
-        String email = form.getEmail().trim().toLowerCase(Locale.ROOT);
+        String email = normalizeEmail(form.getEmail());
         if (users.existsByEmail(email)) {
-            throw new EmailAlreadyUsedException();
+            throw new IllegalArgumentException("Email này đã được đăng ký.");
         }
-
         users.save(new User(
                 form.getFullName().trim(),
                 email,
                 passwordEncoder.encode(form.getPassword()),
-                form.getPhone() == null || form.getPhone().isBlank() ? null : form.getPhone().trim(),
+                clean(form.getPhone()),
                 Role.CUSTOMER
         ));
     }
 
     public User profile(String email) {
-        return users.findByEmail(email.trim().toLowerCase(Locale.ROOT))
+        return users.findByEmail(normalizeEmail(email))
                 .filter(User::isActive)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản."));
     }
@@ -58,8 +57,7 @@ public class UserService {
     @Transactional
     public void updateProfile(String email, ProfileForm form) {
         User user = profile(email);
-        String phone = form.getPhone() == null || form.getPhone().isBlank() ? null : form.getPhone().trim();
-        user.updateProfile(form.getFullName().trim(), phone);
+        user.updateProfile(form.getFullName().trim(), clean(form.getPhone()));
     }
 
     @Transactional
@@ -77,37 +75,37 @@ public class UserService {
         user.changePassword(passwordEncoder.encode(form.getNewPassword()));
     }
 
-    public List<User> allUsers() { return users.findAllByOrderByCreatedAtDesc(); }
-
-    public User get(Long userId) {
-        return users.findById(userId).orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản."));
+    public List<User> allUsers() {
+        return users.findAllByOrderByCreatedAtDesc();
     }
 
     @Transactional
     public void createByAdmin(String actorEmail, AdminUserForm form) {
         requireAdmin(actorEmail);
-        String email = form.getEmail().trim().toLowerCase(Locale.ROOT);
+        String email = normalizeEmail(form.getEmail());
         if (form.getRole() != Role.CUSTOMER && form.getRole() != Role.STAFF) {
             throw new IllegalArgumentException("Chỉ được tạo tài khoản CUSTOMER hoặc STAFF.");
         }
-        if (users.existsByEmail(email)) throw new EmailAlreadyUsedException();
-        users.save(new User(form.getFullName().trim(), email, passwordEncoder.encode(form.getPassword()),
-                form.getPhone() == null || form.getPhone().isBlank() ? null : form.getPhone().trim(), form.getRole()));
-    }
-
-    @Transactional
-    public void deactivateByAdmin(Long userId, String actorEmail) {
-        User actor = requireAdmin(actorEmail);
-        User target = get(userId);
-        if (actor.getId().equals(target.getId())) throw new IllegalArgumentException("Không thể tự vô hiệu hóa tài khoản đang đăng nhập.");
-        target.deactivate();
+        if (users.existsByEmail(email)) {
+            throw new IllegalArgumentException("Email này đã được đăng ký.");
+        }
+        users.save(new User(
+                form.getFullName().trim(),
+                email,
+                passwordEncoder.encode(form.getPassword()),
+                clean(form.getPhone()),
+                form.getRole()
+        ));
     }
 
     @Transactional
     public void updateByAdmin(Long userId, String actorEmail, AdminUserEditForm form) {
         User actor = requireAdmin(actorEmail);
-        User target = get(userId);
-        if (target.getRole() == Role.ADMIN) throw new IllegalArgumentException("Không thể sửa tài khoản ADMIN tại màn hình này.");
+        User target = users.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản."));
+        if (target.getRole() == Role.ADMIN) {
+            throw new IllegalArgumentException("Không thể sửa tài khoản ADMIN tại màn hình này.");
+        }
         if (form.getRole() != Role.CUSTOMER && form.getRole() != Role.STAFF) {
             throw new IllegalArgumentException("Chỉ được gán vai trò CUSTOMER hoặc STAFF.");
         }
@@ -119,7 +117,17 @@ public class UserService {
 
     private User requireAdmin(String email) {
         User actor = profile(email);
-        if (actor.getRole() != Role.ADMIN) throw new IllegalArgumentException("Chỉ ADMIN mới được quản lý tài khoản.");
+        if (actor.getRole() != Role.ADMIN) {
+            throw new IllegalArgumentException("Chỉ ADMIN mới được quản lý tài khoản.");
+        }
         return actor;
+    }
+
+    private static String normalizeEmail(String email) {
+        return email.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private static String clean(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 }

@@ -30,7 +30,6 @@ import vn.techcare.repair.RepairStatus;
 import vn.techcare.user.AdminUserEditForm;
 import vn.techcare.user.AdminUserForm;
 import vn.techcare.user.ChangePasswordForm;
-import vn.techcare.user.EmailAlreadyUsedException;
 import vn.techcare.user.ProfileForm;
 import vn.techcare.user.RegistrationForm;
 import vn.techcare.user.Role;
@@ -162,11 +161,7 @@ public class TechCareFacade {
 
     public void registerCustomer(RegistrationForm form) {
         validate(form);
-        try {
-            userService.registerCustomer(form);
-        } catch (EmailAlreadyUsedException ex) {
-            throw new IllegalArgumentException("Email này đã được đăng ký.");
-        }
+        userService.registerCustomer(form);
     }
 
     public User profile(String email) {
@@ -214,26 +209,25 @@ public class TechCareFacade {
     @Transactional(readOnly = true)
     public List<CustomerBookingView> customerBookings(String email) {
         List<Booking> list = bookingService.listForCustomer(email);
-        Map<Long, Device> devices = mapById(
-                deviceRepo.findAllById(list.stream().map(Booking::getDeviceId).collect(Collectors.toSet())),
-                Device::getId);
-        Map<Long, Service> services = mapById(
-                serviceRepo.findAllById(collectServiceIds(list)),
-                Service::getId);
+        if (list.isEmpty()) return List.of();
+
+        Map<Long, Device> devices = loadDevices(list);
+        Map<Long, Service> services = loadServices(list);
+        Map<Long, RepairOrder> ordersByBooking = loadOrdersByBooking();
+        Set<Long> techIds = list.stream()
+                .map(b -> ordersByBooking.get(b.getId()))
+                .filter(Objects::nonNull)
+                .map(RepairOrder::getTechnicianId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<Long, User> techs = techIds.isEmpty() ? Map.of() : mapById(userRepo.findAllById(techIds), User::getId);
 
         return list.stream().map(b -> {
             Device device = devices.get(b.getDeviceId());
-            RepairOrder order = orderRepo.findByBookingId(b.getId()).orElse(null);
-            String techName = null;
-            Payment payment = null;
-            List<HistoryView> history = List.of();
-            if (order != null) {
-                if (order.getTechnicianId() != null) {
-                    techName = userRepo.findById(order.getTechnicianId()).map(User::getFullName).orElse(UNCLAIMED_TECH_LABEL);
-                }
-                payment = repairService.paymentFor(order.getId());
-                history = mapHistory(repairService.historyFor(order.getId()));
-            }
+            RepairOrder order = ordersByBooking.get(b.getId());
+            String techName = order == null ? null : resolveTechName(order.getTechnicianId(), techs, UNCLAIMED_TECH_LABEL);
+            Payment payment = order == null ? null : repairService.paymentFor(order.getId());
+            List<HistoryView> history = order == null ? List.of() : mapHistory(repairService.historyFor(order.getId()));
             return new CustomerBookingView(
                     b,
                     device,
@@ -271,28 +265,18 @@ public class TechCareFacade {
         List<Booking> list = bookingRepo.findAllByOrderByCreatedAtDesc();
         if (list.isEmpty()) return List.of();
 
-        Map<Long, Device> devices = mapById(
-                deviceRepo.findAllById(list.stream().map(Booking::getDeviceId).collect(Collectors.toSet())),
-                Device::getId);
-        Map<Long, Service> services = mapById(
-                serviceRepo.findAllById(collectServiceIds(list)),
-                Service::getId);
-        Map<Long, RepairOrder> ordersByBooking = orderRepo.findAll().stream()
-                .collect(Collectors.toMap(RepairOrder::getBookingId, Function.identity()));
-
-        var techIds = ordersByBooking.values().stream()
+        Map<Long, Device> devices = loadDevices(list);
+        Map<Long, Service> services = loadServices(list);
+        Map<Long, RepairOrder> ordersByBooking = loadOrdersByBooking();
+        Set<Long> techIds = ordersByBooking.values().stream()
                 .map(RepairOrder::getTechnicianId)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
-        Map<Long, User> techs = mapById(userRepo.findAllById(techIds), User::getId);
+        Map<Long, User> techs = techIds.isEmpty() ? Map.of() : mapById(userRepo.findAllById(techIds), User::getId);
 
         return list.stream().map(b -> {
             RepairOrder order = ordersByBooking.get(b.getId());
-            String techName = null;
-            if (order != null && order.getTechnicianId() != null) {
-                User t = techs.get(order.getTechnicianId());
-                techName = t != null ? t.getFullName() : ("NV #" + order.getTechnicianId());
-            }
+            String techName = order == null ? null : resolveTechName(order.getTechnicianId(), techs, null);
             boolean claimable = (b.getStatus() == BookingStatus.PENDING)
                     || (b.getStatus() == BookingStatus.CONFIRMED
                     && order != null
@@ -323,32 +307,35 @@ public class TechCareFacade {
     @Transactional(readOnly = true)
     public List<StaffOrderView> claimedOrders(String actorEmail) {
         List<RepairOrder> orders = repairService.listClaimedByActor(actorEmail);
+        if (orders.isEmpty()) return List.of();
+
         Map<Long, Booking> bookings = mapById(
                 bookingRepo.findAllById(orders.stream().map(RepairOrder::getBookingId).collect(Collectors.toSet())),
                 Booking::getId);
 
-        var userIds = orders.stream().map(RepairOrder::getTechnicianId).filter(Objects::nonNull).collect(Collectors.toSet());
+        Set<Long> userIds = orders.stream().map(RepairOrder::getTechnicianId).filter(Objects::nonNull).collect(Collectors.toSet());
         bookings.values().forEach(b -> userIds.add(b.getCustomerId()));
         Map<Long, User> users = mapById(userRepo.findAllById(userIds), User::getId);
 
-        Map<Long, Device> devices = mapById(
-                deviceRepo.findAllById(bookings.values().stream().map(Booking::getDeviceId).collect(Collectors.toSet())),
-                Device::getId);
-        Map<Long, Service> services = mapById(
-                serviceRepo.findAllById(collectServiceIds(bookings.values())),
-                Service::getId);
+        Map<Long, Device> devices = loadDevices(bookings.values());
+        Map<Long, Service> services = loadServices(bookings.values());
 
         return orders.stream().map(o -> {
             Booking b = bookings.get(o.getBookingId());
             String customerLabel = b == null ? "—" : formatCustomer(users.get(b.getCustomerId()), b.getCustomerId());
             String deviceLabel = b == null ? "—" : formatDeviceFull(devices.get(b.getDeviceId()), b.getDeviceId());
             String serviceName = b == null ? "—" : formatServices(b, services);
-            String techName = o.getTechnicianId() == null
-                    ? UNCLAIMED_TECH_LABEL
-                    : users.containsKey(o.getTechnicianId()) ? users.get(o.getTechnicianId()).getFullName() : ("NV #" + o.getTechnicianId());
-            Payment payment = repairService.paymentFor(o.getId());
-            List<HistoryView> history = mapHistory(repairService.historyFor(o.getId()));
-            return new StaffOrderView(o, b, customerLabel, deviceLabel, serviceName, techName, payment, history);
+            String techName = resolveTechName(o.getTechnicianId(), users, UNCLAIMED_TECH_LABEL);
+            return new StaffOrderView(
+                    o,
+                    b,
+                    customerLabel,
+                    deviceLabel,
+                    serviceName,
+                    techName,
+                    repairService.paymentFor(o.getId()),
+                    mapHistory(repairService.historyFor(o.getId()))
+            );
         }).toList();
     }
 
@@ -358,10 +345,6 @@ public class TechCareFacade {
     }
 
     public void transitionOrder(Long orderId, String staffEmail, RepairStatus target, String note) {
-        vn.techcare.repair.RepairStatusForm form = new vn.techcare.repair.RepairStatusForm();
-        form.setStatus(target);
-        form.setNote(note);
-        validate(form);
         repairService.transition(orderId, staffEmail, target, note);
     }
 
@@ -391,32 +374,19 @@ public class TechCareFacade {
         List<Booking> allBookings = bookingRepo.findAllByOrderByCreatedAtDesc();
         if (allBookings.isEmpty()) return List.of();
 
-        Map<Long, Device> devices = mapById(
-                deviceRepo.findAllById(allBookings.stream().map(Booking::getDeviceId).collect(Collectors.toSet())),
-                Device::getId);
-        Map<Long, Service> services = mapById(
-                serviceRepo.findAllById(collectServiceIds(allBookings)),
-                Service::getId);
-        Map<Long, RepairOrder> ordersByBooking = orderRepo.findAll().stream()
-                .collect(Collectors.toMap(RepairOrder::getBookingId, Function.identity()));
+        Map<Long, Device> devices = loadDevices(allBookings);
+        Map<Long, Service> services = loadServices(allBookings);
+        Map<Long, RepairOrder> ordersByBooking = loadOrdersByBooking();
 
-        var userIds = allBookings.stream().map(Booking::getCustomerId).collect(Collectors.toSet());
+        Set<Long> userIds = allBookings.stream().map(Booking::getCustomerId).collect(Collectors.toSet());
         ordersByBooking.values().stream().map(RepairOrder::getTechnicianId).filter(Objects::nonNull).forEach(userIds::add);
         Map<Long, User> users = mapById(userRepo.findAllById(userIds), User::getId);
 
         return allBookings.stream().map(b -> {
             RepairOrder order = ordersByBooking.get(b.getId());
-            String techName = UNCLAIMED_TECH_LABEL;
-            Payment payment = null;
-            List<HistoryView> history = List.of();
-            if (order != null) {
-                if (order.getTechnicianId() != null) {
-                    User t = users.get(order.getTechnicianId());
-                    techName = t != null ? t.getFullName() : ("NV #" + order.getTechnicianId());
-                }
-                payment = repairService.paymentFor(order.getId());
-                history = mapHistory(repairService.historyFor(order.getId()));
-            }
+            String techName = order == null ? UNCLAIMED_TECH_LABEL : resolveTechName(order.getTechnicianId(), users, UNCLAIMED_TECH_LABEL);
+            Payment payment = order == null ? null : repairService.paymentFor(order.getId());
+            List<HistoryView> history = order == null ? List.of() : mapHistory(repairService.historyFor(order.getId()));
             return new AdminOrderView(
                     b,
                     users.get(b.getCustomerId()),
@@ -449,11 +419,7 @@ public class TechCareFacade {
 
     public void createUserByAdmin(String adminEmail, AdminUserForm form) {
         validate(form);
-        try {
-            userService.createByAdmin(adminEmail, form);
-        } catch (EmailAlreadyUsedException ex) {
-            throw new IllegalArgumentException("Email này đã được đăng ký.");
-        }
+        userService.createByAdmin(adminEmail, form);
     }
 
     public void updateUserByAdmin(Long userId, String adminEmail, AdminUserEditForm form) {
@@ -461,8 +427,18 @@ public class TechCareFacade {
         userService.updateByAdmin(userId, adminEmail, form);
     }
 
-    public void deactivateUserByAdmin(Long userId, String adminEmail) {
-        userService.deactivateByAdmin(userId, adminEmail);
+    // --- Shared loading & formatting helpers ---
+    private Map<Long, Device> loadDevices(Collection<Booking> list) {
+        return mapById(deviceRepo.findAllById(list.stream().map(Booking::getDeviceId).collect(Collectors.toSet())), Device::getId);
+    }
+
+    private Map<Long, Service> loadServices(Collection<Booking> list) {
+        Set<Long> serviceIds = list.stream().flatMap(b -> b.getServiceIds().stream()).collect(Collectors.toSet());
+        return mapById(serviceRepo.findAllById(serviceIds), Service::getId);
+    }
+
+    private Map<Long, RepairOrder> loadOrdersByBooking() {
+        return orderRepo.findAll().stream().collect(Collectors.toMap(RepairOrder::getBookingId, Function.identity()));
     }
 
     private List<HistoryView> mapHistory(List<OrderHistory> entries) {
@@ -472,9 +448,14 @@ public class TechCareFacade {
                 User::getId);
         return entries.stream().map(e -> {
             User u = actors.get(e.getChangedBy());
-            String actor = u != null ? u.getFullName() : ("Người dùng #" + e.getChangedBy());
-            return new HistoryView(e, actor);
+            return new HistoryView(e, u != null ? u.getFullName() : ("Người dùng #" + e.getChangedBy()));
         }).toList();
+    }
+
+    private static String resolveTechName(Long techId, Map<Long, User> users, String defaultLabel) {
+        if (techId == null) return defaultLabel;
+        User u = users.get(techId);
+        return u != null ? u.getFullName() : ("NV #" + techId);
     }
 
     private static <T> Map<Long, T> mapById(List<T> items, Function<T, Long> idGetter) {
@@ -501,12 +482,6 @@ public class TechCareFacade {
         if (d.getModel() != null && !d.getModel().isBlank()) sb.append(" - ").append(d.getModel());
         if (d.getSerialNumber() != null && !d.getSerialNumber().isBlank()) sb.append(" [SN: ").append(d.getSerialNumber()).append("]");
         return sb.toString();
-    }
-
-    private static Set<Long> collectServiceIds(Collection<Booking> list) {
-        return list.stream()
-                .flatMap(b -> b.getServiceIds().stream())
-                .collect(Collectors.toSet());
     }
 
     private static String formatServices(Booking b, Map<Long, Service> services) {

@@ -10,7 +10,6 @@ import vn.techcare.repair.QuoteStatus;
 import vn.techcare.repair.RepairOrder;
 import vn.techcare.repair.RepairStatus;
 import vn.techcare.ui.TechCareFacade.CustomerBookingView;
-import vn.techcare.ui.TechCareFacade.HistoryView;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -263,19 +262,7 @@ public class CustomerBookingsPanel extends JPanel implements Refreshable {
                         .append(" - Phương thức: ").append(p.getMethod().label()).append("\n");
             }
 
-            sb.append("\n--- Lịch sử xử lý ---\n");
-            for (HistoryView hv : view.history()) {
-                String transition = hv.entry().getOldStatus() == null
-                        ? "Tạo phiếu -> " + hv.entry().getNewStatus().label()
-                        : hv.entry().getOldStatus().label() + " -> " + hv.entry().getNewStatus().label();
-                sb.append("• ").append(UiKit.formatDateTime(hv.entry().getCreatedAtLocal()))
-                        .append(" | ").append(transition)
-                        .append(" (").append(hv.actorName()).append(")");
-                if (hv.entry().getNote() != null && !hv.entry().getNote().isBlank()) {
-                    sb.append(": ").append(hv.entry().getNote());
-                }
-                sb.append("\n");
-            }
+            UiKit.appendHistory(sb, view.history());
         }
 
         detailText.setText(sb.toString());

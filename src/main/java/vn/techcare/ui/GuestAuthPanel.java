@@ -3,7 +3,6 @@ package vn.techcare.ui;
 import vn.techcare.user.RegistrationForm;
 import vn.techcare.user.User;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
@@ -26,12 +25,12 @@ public class GuestAuthPanel extends JPanel {
     private final JPanel cardContainer = new JPanel(cards);
 
     private final JTextField loginEmail = UiKit.textField(24);
-    private final JPasswordField loginPassword = passwordField();
+    private final JPasswordField loginPassword = UiKit.passwordField(24);
 
     private final JTextField regFullName = UiKit.textField(24);
     private final JTextField regEmail = UiKit.textField(24);
     private final JTextField regPhone = UiKit.textField(24);
-    private final JPasswordField regPassword = passwordField();
+    private final JPasswordField regPassword = UiKit.passwordField(24);
 
     public GuestAuthPanel(TechCareFacade facade, Consumer<User> onAuthenticated) {
         super(new GridBagLayout());
@@ -123,14 +122,5 @@ public class GuestAuthPanel extends JPanel {
         } catch (IllegalArgumentException ex) {
             UiKit.showError(this, ex.getMessage());
         }
-    }
-
-    private static JPasswordField passwordField() {
-        JPasswordField field = new JPasswordField(24);
-        field.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(UiKit.LINE, 1),
-                BorderFactory.createEmptyBorder(6, 8, 6, 8)
-        ));
-        return field;
     }
 }

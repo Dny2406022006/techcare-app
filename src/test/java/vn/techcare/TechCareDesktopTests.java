@@ -350,13 +350,8 @@ class TechCareDesktopTests {
         assertEquals(new BigDecimal("250000"), UiKit.parseMoney("250.000 ₫", "giá"));
         assertEquals("250.000 ₫", UiKit.formatMoney(new BigDecimal("250000")));
 
-        LocalDateTime dt = UiKit.parseDateTime("25/12/2026 09:30");
-        assertEquals(LocalDateTime.of(2026, 12, 25, 9, 30), dt);
+        LocalDateTime dt = LocalDateTime.of(2026, 12, 25, 9, 30);
         assertEquals("25/12/2026 09:30", UiKit.formatDateTime(dt));
-
-        IllegalArgumentException badDateEx = assertThrows(IllegalArgumentException.class,
-                () -> UiKit.parseDateTime("2026-12-25"));
-        assertTrue(badDateEx.getMessage().contains("dd/MM/yyyy HH:mm"));
     }
 
     @Test

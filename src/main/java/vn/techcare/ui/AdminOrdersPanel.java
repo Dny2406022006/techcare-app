@@ -12,7 +12,6 @@ import vn.techcare.repair.QuoteStatus;
 import vn.techcare.repair.RepairOrder;
 import vn.techcare.repair.RepairStatus;
 import vn.techcare.ui.TechCareFacade.AdminOrderView;
-import vn.techcare.ui.TechCareFacade.HistoryView;
 import vn.techcare.user.User;
 
 import javax.swing.BorderFactory;
@@ -202,18 +201,7 @@ public class AdminOrdersPanel extends JPanel implements Refreshable {
             sb.append("Chi phí cuối: ").append(UiKit.formatMoney(o.getFinalCost())).append("\n");
             sb.append("Thanh toán: ").append(p != null ? (p.getStatus().label() + " · " + p.getMethod().label()) : "Chưa có").append("\n");
 
-            sb.append("\n--- Lịch sử xử lý ---\n");
-            for (HistoryView hv : v.history()) {
-                String tr = hv.entry().getOldStatus() == null
-                        ? "Tạo phiếu -> " + hv.entry().getNewStatus().label()
-                        : hv.entry().getOldStatus().label() + " -> " + hv.entry().getNewStatus().label();
-                sb.append("• ").append(UiKit.formatDateTime(hv.entry().getCreatedAtLocal()))
-                        .append(" | ").append(tr).append(" (").append(hv.actorName()).append(")");
-                if (hv.entry().getNote() != null && !hv.entry().getNote().isBlank()) {
-                    sb.append(": ").append(hv.entry().getNote());
-                }
-                sb.append("\n");
-            }
+            UiKit.appendHistory(sb, v.history());
         }
         detailText.setText(sb.toString());
         detailText.setCaretPosition(0);

@@ -26,16 +26,7 @@ public class TechCareApplication {
                     .run(args);
 
             if (!GraphicsEnvironment.isHeadless()) {
-                EventQueue.invokeLater(() -> {
-                    TechCareFrame frame = new TechCareFrame(context.getBean(TechCareFacade.class));
-                    frame.addWindowListener(new java.awt.event.WindowAdapter() {
-                        @Override
-                        public void windowClosed(java.awt.event.WindowEvent e) {
-                            context.close();
-                        }
-                    });
-                    frame.setVisible(true);
-                });
+                EventQueue.invokeLater(() -> new TechCareFrame(context.getBean(TechCareFacade.class)).setVisible(true));
             }
         } catch (Exception ex) {
             if (!GraphicsEnvironment.isHeadless()) {
@@ -44,12 +35,7 @@ public class TechCareApplication {
 
                         Hãy kiểm tra MySQL đang chạy và cấu hình mật khẩu trong application-local.properties hoặc biến DB_PASSWORD.
                         Chi tiết: %s""".formatted(ex.getMessage());
-                JOptionPane.showMessageDialog(
-                        null,
-                        errorMessage,
-                        "Lỗi khởi động hệ thống",
-                        JOptionPane.ERROR_MESSAGE
-                );
+                JOptionPane.showMessageDialog(null, errorMessage, "Lỗi khởi động hệ thống", JOptionPane.ERROR_MESSAGE);
             }
             throw ex;
         }
