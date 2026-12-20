@@ -1,9 +1,0 @@
-{
-    "java.compile.nullAnalysis.mode": "disabled",
-    "java.debug.settings.console": "internalConsole",
-    "java.debug.settings.forceBuildBeforeLaunch": true,
-    "netbeans.javaSupport.enabled": false,
-    "netbeans.conflict.check": false,
-    "boot-java.validation.java.version-validation": "OFF",
-    "spring-boot.ls.problem.version-validation.UNSUPPORTED_OSS_VERSION": "IGNORE"
-}
