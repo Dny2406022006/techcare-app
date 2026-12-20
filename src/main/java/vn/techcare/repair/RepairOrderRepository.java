@@ -6,11 +6,13 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 public interface RepairOrderRepository extends JpaRepository<RepairOrder, Long> {
     Optional<RepairOrder> findByBookingId(Long bookingId);
+    List<RepairOrder> findByBookingIdIn(Collection<Long> bookingIds);
     List<RepairOrder> findByTechnicianIdOrderByCreatedAtDesc(Long technicianId);
     List<RepairOrder> findByTechnicianIdIsNullAndStatusOrderByCreatedAtAsc(RepairStatus status);
     long countByStatus(RepairStatus status);

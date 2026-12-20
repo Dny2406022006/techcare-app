@@ -55,6 +55,7 @@ public class OrderHistory {
     void onCreate() { createdAt = LocalDateTime.now(ZoneOffset.UTC); }
 
     public Long getId() { return id; }
+    public Long getRepairOrderId() { return repairOrderId; }
     public Long getChangedBy() { return changedBy; }
     public RepairStatus getOldStatus() { return oldStatus; }
     public RepairStatus getNewStatus() { return newStatus; }

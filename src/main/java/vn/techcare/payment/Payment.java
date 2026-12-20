@@ -71,8 +71,6 @@ public class Payment {
 
     public Long getId() { return id; }
     public Long getRepairOrderId() { return repairOrderId; }
-    public BigDecimal getAmount() { return amount; }
     public PaymentMethod getMethod() { return method; }
     public PaymentStatus getStatus() { return status; }
-    public LocalDateTime getPaidAt() { return paidAt; }
 }

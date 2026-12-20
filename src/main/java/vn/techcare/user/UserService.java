@@ -1,5 +1,6 @@
 package vn.techcare.user;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -113,6 +114,25 @@ public class UserService {
             throw new IllegalArgumentException("Không thể tự vô hiệu hóa tài khoản đang đăng nhập.");
         }
         target.updateAdmin(form.getRole(), form.isActive());
+    }
+
+    @Transactional
+    public void deleteByAdmin(Long userId, String actorEmail) {
+        User actor = requireAdmin(actorEmail);
+        User target = users.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản."));
+        if (target.getRole() == Role.ADMIN) {
+            throw new IllegalArgumentException("Không thể xoá tài khoản ADMIN.");
+        }
+        if (actor.getId().equals(target.getId())) {
+            throw new IllegalArgumentException("Không thể tự xoá tài khoản đang đăng nhập.");
+        }
+        try {
+            users.delete(target);
+            users.flush();
+        } catch (DataIntegrityViolationException ex) {
+            throw new IllegalArgumentException("Không thể xoá tài khoản này vì đã có dữ liệu liên quan. Hãy vô hiệu hóa tài khoản thay vì xoá.");
+        }
     }
 
     private User requireAdmin(String email) {

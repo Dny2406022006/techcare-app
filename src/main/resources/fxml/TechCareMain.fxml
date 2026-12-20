@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TabPane?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+
+<BorderPane styleClass="page-bg" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="vn.techcare.ui.MainController">
+    <top>
+        <HBox alignment="CENTER_LEFT" spacing="12" styleClass="app-header">
+            <Label styleClass="brand-title" text="TECHCARE"/>
+            <Label fx:id="sessionLabel" styleClass="session-label" text="| Chăm sóc thiết bị, an tâm mỗi ngày"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <HBox fx:id="headerActions" alignment="CENTER_RIGHT" spacing="8"/>
+        </HBox>
+    </top>
+    <center>
+        <StackPane fx:id="rootBody" styleClass="page-bg">
+            <StackPane fx:id="guestCatalogSlot"/>
+            <StackPane fx:id="guestAuthSlot" visible="false" managed="false"/>
+            <TabPane fx:id="appTabs" tabClosingPolicy="UNAVAILABLE" visible="false" managed="false"/>
+        </StackPane>
+    </center>
+</BorderPane>

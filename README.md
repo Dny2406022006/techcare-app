@@ -1,15 +1,15 @@
-# TechCare — Ứng dụng Desktop Quản lý Sửa chữa Máy tính (Java Swing)
+# TechCare — Ứng dụng Desktop Quản lý Sửa chữa Máy tính (JavaFX, FXML & CSS)
 
-Ứng dụng Desktop thuần Java xây dựng cho học phần **Công Nghệ Java**, sử dụng **Java Swing** cho toàn bộ giao diện người dùng kết hợp nền tảng nghiệp vụ **Spring Boot 3.5 + Spring Data JPA + MySQL**, hoàn toàn **không sử dụng ngôn ngữ ngoài** (không HTML, CSS, JavaScript).
+Ứng dụng Desktop xây dựng cho học phần **Công Nghệ Java**, sử dụng **JavaFX 25 (FXML + CSS)** cho toàn bộ giao diện người dùng kết hợp nền tảng nghiệp vụ **Spring Boot 3.5 + Spring Data JPA + MySQL**, không sử dụng web server hay JavaScript.
 
 ---
 
 ## 1. Công nghệ & Kiến trúc
 
-- **Ngôn ngữ:** 100% Java (`JDK 25`, tương thích hạ cấp xuống `JDK 21` nếu máy phòng lab dùng bản cũ hơn).
-- **Giao diện (UI/UX):** **Java Swing & AWT thuần JDK** (`JFrame`, `JTabbedPane`, `CardLayout`, `JSplitPane`, `JTable`, `AbstractTableModel`, `JDialog`).
+- **Ngôn ngữ & Runtime:** Java (`JDK 25`, có thể đổi `<java.version>` về `21` trong `pom.xml` nếu máy phòng lab dùng bản cũ hơn).
+- **Giao diện (UI/UX):** **JavaFX 25 (`javafx-controls`, `javafx-fxml`) + CSS**, gồm **13 tệp `.fxml`** (tương thích **JavaFX Scene Builder**), **1 tệp stylesheet** [`src/main/resources/css/techcare.css`](src/main/resources/css/techcare.css) và các Controller trong gói `vn.techcare.ui`.
 - **Tầng Nghiệp vụ & Dữ liệu:** Spring Boot 3.5.16 (`web-application-type=none`), Spring Data JPA (`ddl-auto=validate`), Jakarta Bean Validation, `spring-security-crypto` (`BCryptPasswordEncoder`), MySQL Connector/J.
-- **Tài liệu chi tiết kiến trúc UI/UX & SQL Schema:** xem tại [docs/UI_UX_JAVA_SWING.md](docs/UI_UX_JAVA_SWING.md).
+- **Tài liệu chi tiết kiến trúc UI/UX & SQL Schema:** xem tại [docs/UI_UX_JAVAFX.md](docs/UI_UX_JAVAFX.md).
 
 ### Các chức năng chính theo vai trò
 1. **Khách vãng lai (Chưa đăng nhập):**
@@ -35,7 +35,7 @@
 
 Không dùng tài khoản `root` cho ứng dụng. Mở **MySQL Workbench**:
 
-1. Tạo database `techcare` và bảng dữ liệu bằng script SQL trong mục **4** của tệp [docs/UI_UX_JAVA_SWING.md](docs/UI_UX_JAVA_SWING.md) (nếu máy chưa khởi tạo bảng).
+1. Tạo database `techcare` và bảng dữ liệu bằng script SQL trong mục **4** của tệp [docs/UI_UX_JAVAFX.md](docs/UI_UX_JAVAFX.md) (nếu máy chưa khởi tạo bảng).
 2. Vào **Administration → Users and Privileges → Add Account** và tạo tài khoản:
    - **Login Name:** `techcare_app`
    - **Limit to Hosts Matching:** `localhost`
@@ -70,8 +70,9 @@ Chọn **một trong hai** cách sau trước khi chạy:
 
 ### Cách 3: Chạy bằng dòng lệnh Maven
 ```powershell
-mvn spring-boot:run
+mvn javafx:run
 ```
+*(hoặc `mvn spring-boot:run`)*
 
 ---
 

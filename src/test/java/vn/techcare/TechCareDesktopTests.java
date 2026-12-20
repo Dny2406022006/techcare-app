@@ -20,14 +20,16 @@ import vn.techcare.payment.PaymentMethod;
 import vn.techcare.payment.PaymentRepository;
 import vn.techcare.payment.PaymentStatus;
 import vn.techcare.repair.DiagnosisForm;
+import vn.techcare.repair.OrderHistory;
 import vn.techcare.repair.OrderHistoryRepository;
 import vn.techcare.repair.QuoteStatus;
 import vn.techcare.repair.RepairOrder;
 import vn.techcare.repair.RepairOrderRepository;
 import vn.techcare.repair.RepairService;
 import vn.techcare.repair.RepairStatus;
-import vn.techcare.ui.DateTimeInputPanel;
-import vn.techcare.ui.ServiceSelectPanel;
+import javafx.application.Platform;
+import vn.techcare.ui.DateTimeInputControl;
+import vn.techcare.ui.ServiceSelectControl;
 import vn.techcare.ui.TechCareFacade;
 import vn.techcare.ui.TechCareFacade.StaffBookingView;
 import vn.techcare.ui.UiKit;
@@ -38,7 +40,6 @@ import vn.techcare.user.User;
 import vn.techcare.user.UserRepository;
 import vn.techcare.user.UserService;
 
-import java.awt.Font;
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -302,32 +303,33 @@ class TechCareDesktopTests {
     }
 
     @Test
-    void dateTimeInputPanelParses24HourBoxesAndRejectsInvalidDates() {
-        DateTimeInputPanel panel = new DateTimeInputPanel();
-        panel.setFields("25", "12", "2026", "14", "30");
-        assertEquals(LocalDateTime.of(2026, 12, 25, 14, 30), panel.toLocalDateTime());
+    void dateTimeInputControlParses24HourBoxesAndRejectsInvalidDates() {
+        ensureFxToolkit();
+        DateTimeInputControl control = new DateTimeInputControl();
+        control.setFields("25", "12", "2026", "14", "30");
+        assertEquals(LocalDateTime.of(2026, 12, 25, 14, 30), control.toLocalDateTime());
 
-        panel.setFields("31", "02", "2026", "09", "00");
-        IllegalArgumentException invalidCalendarEx = assertThrows(IllegalArgumentException.class, panel::toLocalDateTime);
+        control.setFields("31", "02", "2026", "09", "00");
+        IllegalArgumentException invalidCalendarEx = assertThrows(IllegalArgumentException.class, control::toLocalDateTime);
         assertTrue(invalidCalendarEx.getMessage().contains("31/02/2026"));
 
-        panel.setFields("10", "10", "2026", "24", "00");
-        IllegalArgumentException invalidHourEx = assertThrows(IllegalArgumentException.class, panel::toLocalDateTime);
+        control.setFields("10", "10", "2026", "24", "00");
+        IllegalArgumentException invalidHourEx = assertThrows(IllegalArgumentException.class, control::toLocalDateTime);
         assertTrue(invalidHourEx.getMessage().contains("00 đến 23"));
 
-        panel.setFields("10", "10", "2026", "10", "60");
-        IllegalArgumentException invalidMinuteEx = assertThrows(IllegalArgumentException.class, panel::toLocalDateTime);
+        control.setFields("10", "10", "2026", "10", "60");
+        IllegalArgumentException invalidMinuteEx = assertThrows(IllegalArgumentException.class, control::toLocalDateTime);
         assertTrue(invalidMinuteEx.getMessage().contains("00 đến 59"));
 
-        panel.setFields("", "10", "2026", "10", "00");
-        IllegalArgumentException emptyEx = assertThrows(IllegalArgumentException.class, panel::toLocalDateTime);
+        control.setFields("", "10", "2026", "10", "00");
+        IllegalArgumentException emptyEx = assertThrows(IllegalArgumentException.class, control::toLocalDateTime);
         assertTrue(emptyEx.getMessage().contains("đầy đủ"));
     }
 
     @Test
     void facadeEnforcesVietnameseBeanValidationWith8CharPassword() {
         TechCareFacade facade = new TechCareFacade(validator, null, null, null, null, null,
-                null, null, null, null, null, null);
+                null, null, null, null, null, null, null);
 
         RegistrationForm invalid = new RegistrationForm();
         invalid.setFullName("");
@@ -355,27 +357,61 @@ class TechCareDesktopTests {
     }
 
     @Test
-    void serviceSelectPanelAllowsMultiSelectionWithBoldAndHighlightedRows() throws Exception {
+    void serviceSelectControlAllowsMultiSelectionWithHighlightedRows() throws Exception {
+        ensureFxToolkit();
         Service s1 = serviceWithId(1L, "Vệ sinh laptop", new BigDecimal("150000"), "Làm sạch bụi");
         Service s2 = serviceWithId(2L, "Kiểm tra phần cứng", BigDecimal.ZERO, null);
 
-        ServiceSelectPanel panel = new ServiceSelectPanel(List.of(s1, s2));
-        panel.toggleAt(0);
-        panel.toggleAt(1);
+        ServiceSelectControl control = new ServiceSelectControl(List.of(s1, s2));
+        control.toggleAt(0);
+        control.toggleAt(1);
 
-        assertEquals(List.of(1L, 2L), panel.getSelectedServiceIds());
-        assertTrue(panel.isRowSelected(0));
-        assertTrue(panel.isRowSelected(1));
-        assertEquals(ServiceSelectPanel.SELECTED_BG, panel.rowBackground(1));
-        assertEquals(Font.BOLD, panel.rowTitleFont(0).getStyle());
-        assertEquals(Font.BOLD, panel.rowTitleFont(1).getStyle());
-        assertTrue(panel.summaryText().contains("Đã chọn 2 dịch vụ"));
+        assertEquals(List.of(1L, 2L), control.getSelectedServiceIds());
+        assertTrue(control.isRowSelected(0));
+        assertTrue(control.isRowSelected(1));
+        assertTrue(control.rowHasSelectedStyle(0));
+        assertTrue(control.rowHasSelectedStyle(1));
+        assertTrue(control.summaryText().contains("Đã chọn 2 dịch vụ"));
 
-        panel.toggleAt(0);
-        assertEquals(List.of(2L), panel.getSelectedServiceIds());
-        assertFalse(panel.isRowSelected(0));
-        assertEquals(Font.PLAIN, panel.rowTitleFont(0).getStyle());
-        assertTrue(panel.isRowSelected(1));
+        control.toggleAt(0);
+        assertEquals(List.of(2L), control.getSelectedServiceIds());
+        assertFalse(control.isRowSelected(0));
+        assertFalse(control.rowHasSelectedStyle(0));
+        assertTrue(control.isRowSelected(1));
+    }
+
+    @Test
+    void allFxmlViewsAndCssLoadCleanly() {
+        ensureFxToolkit();
+        assertTrue(UiKit.class.getResource(UiKit.STYLESHEET_PATH) != null);
+        List<String> fxmlPaths = List.of(
+                "/fxml/TechCareMain.fxml",
+                "/fxml/GuestAuthView.fxml",
+                "/fxml/CatalogView.fxml",
+                "/fxml/CustomerBookingsView.fxml",
+                "/fxml/BookingDialog.fxml",
+                "/fxml/ProfileView.fxml",
+                "/fxml/StaffWorkspaceView.fxml",
+                "/fxml/StaffBookingsView.fxml",
+                "/fxml/StaffRepairOrdersView.fxml",
+                "/fxml/AdminView.fxml",
+                "/fxml/AdminOrdersView.fxml",
+                "/fxml/AdminOrderEditDialog.fxml",
+                "/fxml/AdminCreateUserDialog.fxml"
+        );
+        for (String path : fxmlPaths) {
+            UiKit.LoadedView<Object> loaded = UiKit.loadFxml(path);
+            assertTrue(loaded.root() != null, "Missing root for " + path);
+            assertTrue(loaded.controller() != null, "Missing controller for " + path);
+        }
+    }
+
+    private static void ensureFxToolkit() {
+        try {
+            Platform.startup(() -> {});
+        } catch (IllegalStateException ignored) {
+            // Toolkit already initialized in this JVM
+        }
     }
 
     @Test
@@ -410,7 +446,7 @@ class TechCareDesktopTests {
 
         RepairOrder claimedOrder = new RepairOrder(102L);
         claimedOrder.setTechnicianId(3L);
-        when(orders.findAll()).thenReturn(List.of(claimedOrder));
+        when(orders.findByBookingIdIn(any())).thenReturn(List.of(claimedOrder));
 
         User tech1 = mock(User.class);
         when(tech1.getId()).thenReturn(3L);
@@ -418,7 +454,7 @@ class TechCareDesktopTests {
         when(users.findAllById(any())).thenReturn(List.of(tech1));
 
         TechCareFacade facade = new TechCareFacade(validator, null, null, null, null, null,
-                users, devices, services, bookings, orders, null);
+                users, devices, services, bookings, orders, null, null);
 
         List<StaffBookingView> feed = facade.incomingBookings();
         assertEquals(2, feed.size());
@@ -468,5 +504,47 @@ class TechCareDesktopTests {
         assertFalse(svc.isActive());
         svc.activate();
         assertTrue(svc.isActive());
+    }
+
+    @Test
+    void facadeBatchLoadsPaymentsAndHistoriesForClaimedOrders() throws Exception {
+        BookingRepository bookings = mock(BookingRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        DeviceRepository devices = mock(DeviceRepository.class);
+        ServiceRepository services = mock(ServiceRepository.class);
+        OrderHistoryRepository historyRepo = mock(OrderHistoryRepository.class);
+        PaymentRepository paymentRepo = mock(PaymentRepository.class);
+        RepairService repairService = mock(RepairService.class);
+
+        Booking b = bookingWithId(102L, 2L, 11L, 1L, BookingStatus.CONFIRMED);
+        RepairOrder order = new RepairOrder(102L);
+        setField(order, "id", 50L);
+        order.setTechnicianId(3L);
+
+        when(repairService.listClaimedByActor("staff@techcare.vn")).thenReturn(List.of(order));
+        when(bookings.findAllById(any())).thenReturn(List.of(b));
+        when(devices.findAllById(any())).thenReturn(List.of(deviceWithId(11L, "ThinkPad X1")));
+        when(services.findAllById(any())).thenReturn(List.of(serviceWithId(1L, "Vệ sinh", new BigDecimal("150000"), null)));
+
+        User tech = mock(User.class);
+        when(tech.getId()).thenReturn(3L);
+        when(tech.getFullName()).thenReturn("Nhân viên 1");
+        when(users.findAllById(any())).thenReturn(List.of(tech));
+
+        Payment payment = new Payment(50L, new BigDecimal("150000"), PaymentMethod.CASH, PaymentStatus.PAID);
+        when(paymentRepo.findByRepairOrderIdIn(any())).thenReturn(List.of(payment));
+
+        OrderHistory entry = new OrderHistory(50L, 3L, null, RepairStatus.CONFIRMED, "Nhận đơn");
+        setField(entry, "createdAt", LocalDateTime.now());
+        when(historyRepo.findByRepairOrderIdInOrderByCreatedAtAsc(any())).thenReturn(List.of(entry));
+
+        TechCareFacade facade = new TechCareFacade(validator, null, null, null, null, repairService,
+                users, devices, services, bookings, null, historyRepo, paymentRepo);
+
+        var result = facade.claimedOrders("staff@techcare.vn");
+        assertEquals(1, result.size());
+        assertSame(payment, result.get(0).payment());
+        assertEquals(1, result.get(0).history().size());
+        assertEquals("Nhân viên 1", result.get(0).history().get(0).actorName());
     }
 }

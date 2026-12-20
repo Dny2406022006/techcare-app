@@ -60,14 +60,6 @@ public class RepairService {
         return order;
     }
 
-    public List<OrderHistory> historyFor(Long orderId) {
-        return history.findByRepairOrderIdOrderByCreatedAtAsc(orderId);
-    }
-
-    public Payment paymentFor(Long orderId) {
-        return payments.findByRepairOrderId(orderId).orElse(null);
-    }
-
     public List<User> assignableStaff() {
         return users.findByRoleInAndActiveTrueOrderByFullNameAsc(List.of(Role.STAFF, Role.ADMIN));
     }
